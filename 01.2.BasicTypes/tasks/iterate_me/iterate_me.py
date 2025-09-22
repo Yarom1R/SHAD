@@ -7,6 +7,8 @@ def get_squares(elements: list[int]) -> list[int]:
     for i in range(len(elements)):
         elements[i]*=elements[i]
 
+    return elements
+
 
 # ====================================================================================================
 
