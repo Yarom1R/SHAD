@@ -5,6 +5,8 @@ def reverse_iterative(lst: list[int]) -> list[int]:
     :return: reversed list
     """
 
+    return [lst[i] for i in range(len(lst) - 1, 0, -1)]
+
 
 def reverse_inplace_iterative(lst: list[int]) -> None:
     """
@@ -12,6 +14,8 @@ def reverse_inplace_iterative(lst: list[int]) -> None:
     :param lst: input list
     :return: None
     """
+    lst = reverse_iterative(lst)
+    return None
 
 
 def reverse_inplace(lst: list[int]) -> None:
@@ -20,6 +24,8 @@ def reverse_inplace(lst: list[int]) -> None:
     :param lst: input list
     :return: None
     """
+    lst.reverse()
+    return None
 
 
 def reverse_reversed(lst: list[int]) -> list[int]:
@@ -28,6 +34,8 @@ def reverse_reversed(lst: list[int]) -> list[int]:
     :param lst: input list
     :return: reversed list
     """
+    return list(reversed(lst))
+
 
 
 def reverse_slice(lst: list[int]) -> list[int]:
@@ -36,3 +44,6 @@ def reverse_slice(lst: list[int]) -> list[int]:
     :param lst: input list
     :return: reversed list
     """
+
+    return lst[::-1]
+
