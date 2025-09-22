@@ -8,7 +8,7 @@ def get_fizz_buzz(n: int) -> list[int | str]:
    :return: list of values.
    """
 
-   lst = [i for i in range(1, n+1)]
+   lst = list[int | str]([i for i in range(1, n+1)])
 
    for i in range(2, n, 3):
       lst[i] = "Fizz"
@@ -19,5 +19,4 @@ def get_fizz_buzz(n: int) -> list[int | str]:
    for i in range(14, n, 15):
       lst[i] = "FizzBuzz"
 
-   lst1 = lst[::]
-   return lst1
+   return lst
