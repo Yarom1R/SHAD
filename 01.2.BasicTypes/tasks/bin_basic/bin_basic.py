@@ -15,6 +15,8 @@ def find_value(nums: list[int] | range, value: int) -> bool:
         else:
             l = m
     
-    if nums[l] == value:
+    if r > 0 and nums[l] == value:
         return True
     return False
+
+print(find_value([], 6))
