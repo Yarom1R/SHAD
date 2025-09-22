@@ -26,7 +26,7 @@ def get_max_element_index(elements: list[int]) -> int | None:
     :param elements: list with integer values
     :return: index of maximum element if exists, None otherwise
     """
-    if len(elements > 0):
+    if len(elements) > 0:
         indx_lst = get_indices_from_one(elements)
         lst = [[elements[i], indx_lst[i]] for i in range(len(elements))]
         lst.sort()
