@@ -5,3 +5,16 @@ def find_value(nums: list[int] | range, value: int) -> bool:
     :param value: integer to find
     :return: True if value exists, False otherwise
     """
+    l = 0
+    r = len(nums)
+
+    while r - l > 1:
+        m = (r + l) // 2
+        if nums[m] > value:
+            r = m
+        else:
+            l = m
+    
+    if nums[l] == value:
+        return True
+    return False
