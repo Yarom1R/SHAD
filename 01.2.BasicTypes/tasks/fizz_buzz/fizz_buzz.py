@@ -1,4 +1,4 @@
-def get_fizz_buzz(n: int) -> list[int | str]:
+def get_fizz_buzz(n: int) -> list[int]:
    """
    If value divided by 3 - "Fizz",
       value divided by 5 - "Buzz",
@@ -15,7 +15,7 @@ def get_fizz_buzz(n: int) -> list[int | str]:
 
    for i in range(4, n, 5):
       lst[i] = "Buzz"
-   
+
    for i in range(14, n, 15):
       lst[i] = "FizzBuzz"
 
