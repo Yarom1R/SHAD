@@ -70,7 +70,7 @@ def get_last_three_index(elements: list[int]) -> int | None:
     """
     elements.reverse()
     id = get_first_three_index(elements)
-    if id:
+    if id != None:
         return len(elements) - id - 1
     return None
 
@@ -109,4 +109,3 @@ def get_by_index(elements: list[int], i: int, boundary: int) -> int | None:
     :return: element at index `i` from `elements` if element greater then boundary and None otherwise
     """
     return el if (el := elements[i]) > boundary else None
-
