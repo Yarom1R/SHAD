@@ -3,11 +3,7 @@ def get_squares(elements: list[int]) -> list[int]:
     :param elements: list with integer values
     :return: list with squared values
     """
-
-    for i in range(len(elements)):
-        elements[i]*=elements[i]
-
-    return elements
+    return [elements[i] ** 2 for i in range(len(elements))]
 
 
 # ====================================================================================================
@@ -32,7 +28,7 @@ def get_max_element_index(elements: list[int]) -> int | None:
         indx_lst = get_indices_from_one(elements)
         lst = [[elements[i], indx_lst[i]] for i in range(len(elements))]
         lst.sort()
-        return lst[-1][1]
+        return lst[-1][1] - 1
     return None
 
 # ====================================================================================================
@@ -72,7 +68,8 @@ def get_last_three_index(elements: list[int]) -> int | None:
     """
     elements.reverse()
     id = get_first_three_index(elements)
-    if id != None:
+    elements.reverse()
+    if id is not None:
         return len(elements) - id - 1
     return None
 
