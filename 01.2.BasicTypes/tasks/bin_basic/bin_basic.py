@@ -9,7 +9,7 @@ def find_value(nums: list[int] | range, value: int) -> bool:
     r = len(nums)
 
     while r - l > 1:
-        m = (r + l) // 2
+        m = l + (r - l) // 2
         if nums[m] > value:
             r = m
         else:
