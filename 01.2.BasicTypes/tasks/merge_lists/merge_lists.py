@@ -6,6 +6,23 @@ def merge_iterative(lst_a: list[int], lst_b: list[int]) -> list[int]:
     :return: merged sorted list
     """
 
+    lst = []
+    i, j = 0, 0
+    while i < len(lst_a) and j < len(lst_b):
+        if lst_a[i] <= lst_b[j]:
+            lst.append(lst_a[i])
+            i+=1
+        else:
+            lst.append(lst_b[j])
+            j+=1
+    while i < len(lst_a):
+        lst.append(lst_a[i])
+        i += 1
+    while j < len(lst_b):
+        lst.append(lst_b[j])
+        j += 1
+
+    return lst
 
 def merge_sorted(lst_a: list[int], lst_b: list[int]) -> list[int]:
     """
@@ -14,3 +31,5 @@ def merge_sorted(lst_a: list[int], lst_b: list[int]) -> list[int]:
     :param lst_b: second sorted list
     :return: merged sorted list
     """
+
+    return sorted(lst_a + lst_b)
