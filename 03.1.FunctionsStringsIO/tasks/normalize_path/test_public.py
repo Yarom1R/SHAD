@@ -15,17 +15,19 @@ class Case:
     result: str
 
 
+
+
 TEST_CASES = [
     Case(path='foo', result='foo'),
     Case(path='./bar', result='bar'),
     Case(path='', result='.'),
-    Case(path='public', result='.'),
+    Case(path='.', result='.'),
     Case(path='/', result='/'),
     Case(path='//', result='/'),
-    Case(path='../../../', result='/'),
-    Case(path='', result='..'),
-    Case(path='/', result='..'),
-    Case(path='..', result='../..'),
+    Case(path='/..//..//././///././/..//../', result='/'),
+    Case(path='..', result='..'),
+    Case(path='../', result='..'),
+    Case(path='../..', result='../..'),
     Case(path='a/b/c/d/../../../..', result='.'),
     Case(path='zog/..', result='.'),
     Case(path='./config/../etc', result='etc'),
