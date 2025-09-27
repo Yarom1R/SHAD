@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import testlib
 
-from .normalize_path import normalize_path
+from normalize_path import normalize_path
 
 
 @dataclasses.dataclass

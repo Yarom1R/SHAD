@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from _pytest.capture import CaptureFixture  # typing
 
-from .tail import tail
+from tail import tail
 
 
 @dataclasses.dataclass

@@ -3,7 +3,7 @@ import io
 
 import pytest
 
-from .git_log import reformat_git_log
+from git_log import reformat_git_log
 
 
 @dataclasses.dataclass

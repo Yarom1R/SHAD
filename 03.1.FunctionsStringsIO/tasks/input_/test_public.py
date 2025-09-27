@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from .input_ import input_
+from input_ import input_
 
 
 @pytest.mark.parametrize('prompt,user_input', [

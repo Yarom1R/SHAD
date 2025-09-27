@@ -3,7 +3,7 @@ import textwrap
 
 import pytest
 
-from .count_util import count_util
+from count_util import count_util
 
 
 @dataclasses.dataclass

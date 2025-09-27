@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from .caesar_cipher import caesar_encrypt
+from caesar_cipher import caesar_encrypt
 
 
 @dataclasses.dataclass
