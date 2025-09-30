@@ -18,12 +18,16 @@ def get_common_type(type1: type, type2: type) -> type:
         list : 2
     }
     
-    if type1 and type2 in numbers:
+    if (type1 in numbers) and (type2 in numbers):
         if numbers[type1] > numbers[type2]:
             return type1
         return type2
-    if type1 and type2 in lists:
+    if (type1 in lists) and (type2 in lists):
         if lists[type1] > lists[type2]:
             return type1
         return type2
     return str
+
+for type1 in [bool, int, float, complex, list, range, tuple, str]:
+    for type2 in [bool, int, float, complex, list, range, tuple, str]:
+        print(get_common_type(type1, type2))
