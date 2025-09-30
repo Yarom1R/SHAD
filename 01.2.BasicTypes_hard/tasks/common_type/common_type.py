@@ -17,7 +17,7 @@ def get_common_type(type1: type, type2: type) -> type:
         tuple : 1,
         list : 2
     }
-    if type1 == range and type2 == range:
+    if type1 is range and type2 is range:
         return tuple
     if (type1 in numbers) and (type2 in numbers):
         if numbers[type1] > numbers[type2]:
