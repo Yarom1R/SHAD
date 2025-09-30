@@ -17,7 +17,7 @@ def get_common_type(type1: type, type2: type) -> type:
         tuple : 1,
         list : 2
     }
-    
+
     if (type1 in numbers) and (type2 in numbers):
         if numbers[type1] > numbers[type2]:
             return type1
@@ -27,7 +27,3 @@ def get_common_type(type1: type, type2: type) -> type:
             return type1
         return type2
     return str
-
-for type1 in [bool, int, float, complex, list, range, tuple, str]:
-    for type2 in [bool, int, float, complex, list, range, tuple, str]:
-        print(get_common_type(type1, type2))
