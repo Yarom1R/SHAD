@@ -18,15 +18,11 @@ def count_util(text: str, flags: str | None = None) -> dict[str, int]:
         * "words" - amount of words
     """
     chars = len(text)
-
     lines = text.count('\n')
-    if text and not text.endswith('\n'):
-        lines += 1
-
-    lines_list = text.splitlines()
-    longest_line = max(len(line) for line in lines_list) if lines_list else 0
-
     words = len(text.split())
+
+    split_lines = text.splitlines()
+    longest_line = max(len(line) for line in split_lines) if split_lines else 0
 
     if flags is None:
         flags_set = {'l', 'm', 'L', 'w'}
@@ -35,6 +31,9 @@ def count_util(text: str, flags: str | None = None) -> dict[str, int]:
         for char in flags:
             if char in {'l', 'm', 'L', 'w'}:
                 flags_set.add(char)
+
+    if not flags_set:
+        flags_set = {'l', 'm', 'L', 'w'}
 
     result = {}
     if 'l' in flags_set:
