@@ -1,5 +1,3 @@
-
-
 def count_util(text: str, flags: str | None = None) -> dict[str, int]:
     """
     :param text: text to count entities
@@ -19,3 +17,33 @@ def count_util(text: str, flags: str | None = None) -> dict[str, int]:
         * "longest_line" - the longest line length
         * "words" - amount of words
     """
+    chars = len(text)
+
+    lines = text.count('\n')
+    if text and not text.endswith('\n'):
+        lines += 1
+
+    lines_list = text.splitlines()
+    longest_line = max(len(line) for line in lines_list) if lines_list else 0
+
+    words = len(text.split())
+
+    if flags is None:
+        flags_set = {'l', 'm', 'L', 'w'}
+    else:
+        flags_set = set()
+        for char in flags:
+            if char in {'l', 'm', 'L', 'w'}:
+                flags_set.add(char)
+
+    result = {}
+    if 'l' in flags_set:
+        result['lines'] = lines
+    if 'm' in flags_set:
+        result['chars'] = chars
+    if 'L' in flags_set:
+        result['longest_line'] = longest_line
+    if 'w' in flags_set:
+        result['words'] = words
+
+    return result
