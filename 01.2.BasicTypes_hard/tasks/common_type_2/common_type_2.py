@@ -9,7 +9,7 @@ def convert_to_common_type(values: list[tp.Any]) -> list[tp.Any]:
 
     if all(v is None or v == "" for v in values):
         return ["" if v is None or v == "" else str(v) for v in values]
-    
+
     if any(isinstance(v, (list, tuple)) for v in values):
         result = []
         for v in values:
@@ -20,10 +20,10 @@ def convert_to_common_type(values: list[tp.Any]) -> list[tp.Any]:
             else:
                 result.append([v])
         return result
-    
+
     if any(isinstance(v, str) and v != "" for v in values):
         return ["" if v is None or v == "" else str(v) for v in values]
-    
+
     non_empty = [v for v in values if v not in (None, "")]
     has_bool = any(isinstance(v, bool) for v in non_empty)
     all_bool_compatible = all(
@@ -32,12 +32,12 @@ def convert_to_common_type(values: list[tp.Any]) -> list[tp.Any]:
     )
     if has_bool and all_bool_compatible:
         return [False if v is None or v == "" else bool(v) for v in values]
-    
+
     if any(isinstance(v, (int, float)) for v in non_empty):
         has_float = any(isinstance(v, float) for v in non_empty)
         if has_float:
             return [0.0 if v is None or v == "" else float(v) for v in values]
         else:
             return [0 if v is None or v == "" else int(v) for v in values]
-    
+
     return ["" if v is None or v == "" else str(v) for v in values]
