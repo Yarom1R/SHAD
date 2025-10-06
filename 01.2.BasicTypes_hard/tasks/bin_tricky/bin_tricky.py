@@ -9,6 +9,7 @@ def find_median(nums1: Sequence[int], nums2: Sequence[int]) -> float:
     :return: middle value if sum of sequences' lengths is odd
              average of two middle values if sum of sequences' lengths is even
     """
+
     if len(nums1) > len(nums2):
         nums1, nums2 = nums2, nums1
     m, n = len(nums1), len(nums2)
@@ -32,5 +33,5 @@ def find_median(nums1: Sequence[int], nums2: Sequence[int]) -> float:
             high = i - 1
         else:
             low = i + 1
-    
+
     assert False, "Not reachable"
