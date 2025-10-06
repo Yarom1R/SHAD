@@ -7,11 +7,10 @@ def reformat_git_log(inp: tp.IO[str], out: tp.IO[str]) -> None:
     Expected input format: `<sha-1>\t<date>\t<author>\t<email>\t<message>`
     Output format: `<first 7 symbols of sha-1>.....<message>`
     """
-    ans = ""
-    for log in inp.split('\n'):
-        begin = log[:6]
-        end = log.split('\t')[-1]
+    for log in inp:
+        begin = log[:7]
+        end = log.strip().split('\t')[-1]
         dots = 80 - len(begin) - len(end)
-        ans += begin + '.' * dots + end + '\n'
+        out.write(begin + '.' * dots + end + '\n')
 
-    return ans
+
