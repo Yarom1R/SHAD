@@ -31,4 +31,4 @@ def input_(prompt: str | None = None,
     if line.endswith('\n'):
         line = line[:-1]
 
-    return line 
+    return line
