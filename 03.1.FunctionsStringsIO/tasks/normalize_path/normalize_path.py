@@ -6,6 +6,7 @@ def normalize_path(path: str) -> str:
     if not path:
         return '.'
 
+    is_absolute = path.startswith('/')
     parts = path.split('/')
     stack = []
 
@@ -15,22 +16,21 @@ def normalize_path(path: str) -> str:
         elif part == '..':
             if stack and stack[-1] != '..':
                 stack.pop()
-            else:
+            elif not is_absolute:
                 stack.append(part)
         else:
             stack.append(part)
 
     result = '/'.join(stack)
 
-    if path.startswith('/'):
-        if not result:
-            return '/'
-        if not result.startswith('/'):
-            result = '/' + result
-        if result.startswith('../'):
-            result = '/' + result
-    else:
-        if not result:
-            return '.'
+    if is_absolute:
+        result = '/' + result
+        while result.startswith('/..'):
+            if len(result) == 3:
+                return '/'
+            elif result[3] == '/':
+                result = '/' + result[4:]
+            else:
+                result = '/'
 
-    return result
+    return result if result else '.'
