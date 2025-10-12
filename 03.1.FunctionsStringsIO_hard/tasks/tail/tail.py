@@ -1,5 +1,6 @@
 import typing as tp
 from pathlib import Path
+import sys
 
 
 def tail(filename: Path, lines_amount: int = 10, output: tp.IO[bytes] | None = None) -> None:
@@ -13,10 +14,17 @@ def tail(filename: Path, lines_amount: int = 10, output: tp.IO[bytes] | None = N
     if lines_amount <= 0:
         return
 
+    if output is None:
+        output = sys.stdout.buffer
     with open(filename, 'rb') as file:
         file.seek(0, 2)
         file_size = file.tell()
 
+        if file_size == 0:
+            return
+
+        # Буфер для чтения
+        chunk_size = 4096
         buffer = bytearray(chunk_size)
         mv = memoryview(buffer)
 
@@ -26,19 +34,23 @@ def tail(filename: Path, lines_amount: int = 10, output: tp.IO[bytes] | None = N
         while position > 0 and lines_found < lines_amount:
             read_size = min(chunk_size, position)
             position -= read_size
+
             file.seek(position)
             bytes_read = file.readinto(mv[:read_size])
 
             if bytes_read == 0:
                 break
 
-            chunk_data = mv[:bytes_read]
             for i in range(bytes_read - 1, -1, -1):
-                if chunk_data[i] == ord('\n'):
+                if mv[i] == ord('\n'):
                     lines_found += 1
                     if lines_found == lines_amount:
                         position += i + 1
                         break
 
         file.seek(position)
-        output.buffer.write(file.read())
+        while True:
+            data = file.read(chunk_size)
+            if not data:
+                break
+            output.write(data)
