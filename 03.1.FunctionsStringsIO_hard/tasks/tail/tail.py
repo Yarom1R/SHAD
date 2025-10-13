@@ -12,7 +12,7 @@ def tail(filename: Path, lines_amount: int = 10, output: IO[bytes] | None = None
     """
     if lines_amount <= 0:
         return
-        
+
     if output is None:
         output = sys.stdout.buffer
 
@@ -28,7 +28,7 @@ def tail(filename: Path, lines_amount: int = 10, output: IO[bytes] | None = None
         # Remove empty last line if file ends with newline
         if lines and not lines[-1]:
             lines.pop()
-        
+
         start_idx = max(0, len(lines) - lines_amount)
         for line in lines[start_idx:]:
             output.write(line + b'\n')
