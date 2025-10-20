@@ -66,32 +66,41 @@ def traverse_objects(obj_dir: Path) -> dict[str, Blob]:
     return blobs
 
 def parse_commit(blob: Blob) -> Commit:
-    lines = blob.content.split(b'\n')
+    content = blob.content
+    lines = content.split(b'\n')
+    
     headers = {}
     message_lines = []
     in_message = False
-
+    
     for line in lines:
         if not line:
             in_message = True
             continue
         if in_message:
-            message_lines.append(line.decode('utf-8'))
+            message_lines.append(line)
         else:
-            key, value = line.split(b' ', 1)
-            headers[key] = value
-
-    parents = []
-    if b'parent' in headers:
-        parents = [headers[b'parent'].decode('utf-8')]
-
+            if b' ' in line:
+                key, value = line.split(b' ', 1)
+                if key == b'parent':
+                    if b'parent' not in headers:
+                        headers[b'parent'] = []
+                    headers[b'parent'].append(value)
+                else:
+                    headers[key] = value
+    
+    parents = headers.get(b'parent', [])
+    if not isinstance(parents, list):
+        parents = [parents]
+    
     return Commit(
         tree_hash=headers[b'tree'].decode('utf-8'),
-        parents=parents,
+        parents=[p.decode('utf-8') for p in parents],
         author=headers[b'author'].decode('utf-8'),
         committer=headers[b'committer'].decode('utf-8'),
-        message='\n'.join(message_lines)
+        message=b'\n'.join(message_lines).decode('utf-8')
     )
+
 
 def parse_tree(blobs: dict[str, Blob], tree_root: Blob, ignore_missing: bool = True) -> Tree:
     children = {}
@@ -101,7 +110,6 @@ def parse_tree(blobs: dict[str, Blob], tree_root: Blob, ignore_missing: bool = T
     while pos < len(data):
         mode_end = data.find(b' ', pos)
         name_end = data.find(b'\x00', mode_end)
-        mode = data[pos:mode_end]
         name = data[mode_end+1:name_end]
         hash_bytes = data[name_end+1:name_end+21]
         full_hash = hash_bytes.hex()
@@ -136,11 +144,8 @@ def search_file(blobs: dict[str, Blob], tree_root: Blob, filename: str) -> Blob:
 
     for name, child in tree.children.items():
         if child.type_ == BlobType.TREE:
-            try:
-                result = search_file(blobs, child, filename)
-                if result:
-                    return result
-            except:
-                continue
+            result = search_file(blobs, child, filename)
+            if result:
+                return result
     raise FileNotFoundError(f"File {filename} not found")
 
