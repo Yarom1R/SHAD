@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-
+import zlib
 
 class BlobType(Enum):
     """Helper class for holding blob type"""
@@ -41,55 +41,106 @@ class Tree:
 
 
 def read_blob(path: Path) -> Blob:
-    """
-    Read blob-file, decompress and parse header
-    :param path: path to blob-file
-    :return: blob-file type and content
-    """
+    with open(path, 'rb') as f:
+        compressed = f.read()
+    decompressed = zlib.decompress(compressed)
 
+    null_pos = decompressed.find(b'\x00')
+    header = decompressed[:null_pos]
+    content = decompressed[null_pos + 1:]
+
+    type_str, size_str = header.split(b' ', 1)
+    blob_type = BlobType.from_bytes(type_str)
+
+    return Blob(type_=blob_type, content=content)
 
 def traverse_objects(obj_dir: Path) -> dict[str, Blob]:
-    """
-    Traverse directory with git objects and load them
-    :param obj_dir: path to git "objects" directory
-    :return: mapping from hash to blob with every blob found
-    """
-
+    blobs = {}
+    for subdir in obj_dir.iterdir():
+        if not subdir.is_dir():
+            continue
+        for blob_file in subdir.iterdir():
+            full_hash = subdir.name + blob_file.name
+            blob = read_blob(blob_file)
+            blobs[full_hash] = blob
+    return blobs
 
 def parse_commit(blob: Blob) -> Commit:
-    """
-    Parse commit blob
-    :param blob: blob with commit type
-    :return: parsed commit
-    """
+    lines = blob.content.split(b'\n')
+    headers = {}
+    message_lines = []
+    in_message = False
 
+    for line in lines:
+        if not line:
+            in_message = True
+            continue
+        if in_message:
+            message_lines.append(line.decode('utf-8'))
+        else:
+            key, value = line.split(b' ', 1)
+            headers[key] = value
+
+    parents = []
+    if b'parent' in headers:
+        parents = [headers[b'parent'].decode('utf-8')]
+
+    return Commit(
+        tree_hash=headers[b'tree'].decode('utf-8'),
+        parents=parents,
+        author=headers[b'author'].decode('utf-8'),
+        committer=headers[b'committer'].decode('utf-8'),
+        message='\n'.join(message_lines)
+    )
 
 def parse_tree(blobs: dict[str, Blob], tree_root: Blob, ignore_missing: bool = True) -> Tree:
-    """
-    Parse tree blob
-    :param blobs: all read blobs (by traverse_objects)
-    :param tree_root: tree blob to parse
-    :param ignore_missing: ignore blobs which were not found in objects directory
-    :return: tree contains children blobs (or only part of them found in objects directory)
-    NB. Children blobs are not being parsed according to type.
-        Also nested tree blobs are not being traversed.
-    """
+    children = {}
+    data = tree_root.content
+    pos = 0
 
+    while pos < len(data):
+        mode_end = data.find(b' ', pos)
+        name_end = data.find(b'\x00', mode_end)
+        mode = data[pos:mode_end]
+        name = data[mode_end+1:name_end]
+        hash_bytes = data[name_end+1:name_end+21]
+        full_hash = hash_bytes.hex()
+        pos = name_end + 21
+
+        if full_hash in blobs:
+            children[name.decode('utf-8')] = blobs[full_hash]
+        elif not ignore_missing:
+            raise KeyError(f"Blob {full_hash} not found")
+
+    return Tree(children=children)
 
 def find_initial_commit(blobs: dict[str, Blob]) -> Commit:
-    """
-    Iterate over blobs and find initial commit (without parents)
-    :param blobs: blobs read from objects dir
-    :return: initial commit
-    """
+    commits = []
+    for blob in blobs.values():
+        if blob.type_ == BlobType.COMMIT:
+            commit = parse_commit(blob)
+            commits.append(commit)
 
+    for commit in commits:
+        if not commit.parents:
+            return commit
+    raise ValueError("No initial commit found")
 
 def search_file(blobs: dict[str, Blob], tree_root: Blob, filename: str) -> Blob:
-    """
-    Traverse tree blob (can have nested tree blobs) and find requested file,
-    check if file was not found (assertion).
-    :param blobs: blobs read from objects dir
-    :param tree_root: root blob for traversal
-    :param filename: requested file
-    :return: requested file blob
-    """
+    if tree_root.type_ != BlobType.TREE:
+        raise ValueError("Root must be a tree blob")
+
+    tree = parse_tree(blobs, tree_root)
+    if filename in tree.children:
+        return tree.children[filename]
+
+    for name, child in tree.children.items():
+        if child.type_ == BlobType.TREE:
+            try:
+                result = search_file(blobs, child, filename)
+                if result:
+                    return result
+            except:
+                continue
+    raise FileNotFoundError(f"File {filename} not found")
+
