@@ -68,11 +68,11 @@ def traverse_objects(obj_dir: Path) -> dict[str, Blob]:
 def parse_commit(blob: Blob) -> Commit:
     content = blob.content
     lines = content.split(b'\n')
-    
+
     headers = {}
     message_lines = []
     in_message = False
-    
+
     for line in lines:
         if not line:
             in_message = True
@@ -88,11 +88,11 @@ def parse_commit(blob: Blob) -> Commit:
                     headers[b'parent'].append(value)
                 else:
                     headers[key] = value
-    
+
     parents = headers.get(b'parent', [])
     if not isinstance(parents, list):
         parents = [parents]
-    
+
     return Commit(
         tree_hash=headers[b'tree'].decode('utf-8'),
         parents=[p.decode('utf-8') for p in parents],
@@ -100,7 +100,6 @@ def parse_commit(blob: Blob) -> Commit:
         committer=headers[b'committer'].decode('utf-8'),
         message=b'\n'.join(message_lines).decode('utf-8')
     )
-
 
 def parse_tree(blobs: dict[str, Blob], tree_root: Blob, ignore_missing: bool = True) -> Tree:
     children = {}
