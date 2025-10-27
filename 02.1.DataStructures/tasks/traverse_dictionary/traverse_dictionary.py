@@ -23,19 +23,6 @@ def traverse_dictionary_immutable(
 
     return result
 
-d = {
-    "a": 1,
-    "b": {
-        "c": 2,
-        "d": {
-            "e": 5,
-            "f": 6
-        }
-    }
-}
-
-print(traverse_dictionary_immutable(d))
-
 def traverse_dictionary_mutable(
         dct: tp.Mapping[str, tp.Any],
         result: list[tuple[str, int]],
@@ -57,10 +44,6 @@ def traverse_dictionary_mutable(
                 result.append(tuple([str(key), dct[key]]))
             else:
                 result.append(tuple([prefix + "." + str(key), dct[key]]))
-
-result = []
-print(traverse_dictionary_mutable(d, result))
-print(result)
 
 def traverse_dictionary_iterative(
         dct: tp.Mapping[str, tp.Any]
@@ -85,4 +68,3 @@ def traverse_dictionary_iterative(
             result.append((current_key, current_value))
 
     return result
-
