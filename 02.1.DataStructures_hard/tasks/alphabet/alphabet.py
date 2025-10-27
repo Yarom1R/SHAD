@@ -17,7 +17,7 @@ def extract_alphabet(
     """
     status = {char: Status.NEW for char in graph}
     result = []
-    
+
     def dfs(node):
         if status[node] == Status.FINISHED:
             return
@@ -26,11 +26,11 @@ def extract_alphabet(
             dfs(neighbor)
         status[node] = Status.FINISHED
         result.append(node)
-    
+
     for node in sorted(graph.keys()):
         if status[node] == Status.NEW:
             dfs(node)
-    
+
     return result[::-1]
     
 
@@ -44,12 +44,11 @@ def build_graph(
     :return: graph
     """
     graph = {}
-    # Собираем все уникальные символы
+
     for word in words:
         for char in word:
             graph.setdefault(char, set())
-    
-    # Строим отношения порядка из соседних слов
+
     for i in range(len(words) - 1):
         w1, w2 = words[i], words[i + 1]
         for c1, c2 in zip(w1, w2):
