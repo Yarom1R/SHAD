@@ -17,9 +17,9 @@ def traverse_dictionary_immutable(
                 result += traverse_dictionary_immutable(dct[key], str(key))
         else:
             if len(prefix) == 0:
-                result.append(tuple(str(key), dct[key]))
+                result.append((str(key), dct[key]))
             else:
-                result.append(tuple(prefix + "." + str(key), dct[key]))
+                result.append((prefix + "." + str(key), dct[key]))
 
     return result
 
