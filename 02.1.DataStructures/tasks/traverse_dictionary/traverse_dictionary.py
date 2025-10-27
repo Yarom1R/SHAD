@@ -41,9 +41,9 @@ def traverse_dictionary_mutable(
                 result += traverse_dictionary_immutable(dct[key], str(key))
         else:
             if len(prefix) == 0:
-                result.append(tuple([str(key), dct[key]]))
+                result.append((str(key), int(dct[key])))
             else:
-                result.append(tuple([prefix + "." + str(key), dct[key]]))
+                result.append((prefix + "." + str(key), int(dct[key])))
 
 def traverse_dictionary_iterative(
         dct: tp.Mapping[str, tp.Any]
