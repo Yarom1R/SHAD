@@ -32,7 +32,6 @@ def extract_alphabet(
             dfs(node)
 
     return result[::-1]
-    
 
 
 def build_graph(
