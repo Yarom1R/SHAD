@@ -9,3 +9,4 @@ def get_min_to_drop(seq: tp.Sequence[tp.Any]) -> int:
     """
     counter = Counter(seq)
     return len(seq) - counter.most_common(1)[0][1]
+print(get_min_to_drop([]))
