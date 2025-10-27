@@ -7,7 +7,7 @@ def get_unique_page_ids(records: list[tp.Mapping[str, tp.Any]]) -> set[int]:
     :param records: records of hit-log
     :return: Unique web pages
     """
-    return [record["PageID"] for record in records]
+    return {record["PageID"] for record in records}
 
 def get_unique_page_ids_visited_after_ts(records: list[tp.Mapping[str, tp.Any]], ts: int) -> set[int]:
     """
@@ -16,7 +16,7 @@ def get_unique_page_ids_visited_after_ts(records: list[tp.Mapping[str, tp.Any]],
     :param ts: timestamp
     :return: Unique web pages visited in hit-log after some timestamp
     """
-    return [record["PageID"] for record in records if record["EventTime"] > ts]
+    return {record["PageID"] for record in records if record["EventTime"] > ts}
 
 def get_unique_user_ids_visited_page_after_ts(
         records: list[tp.Mapping[str, tp.Any]],
@@ -30,7 +30,7 @@ def get_unique_user_ids_visited_page_after_ts(
     :param page_id: web page identifier
     :return: Unique users visited given web page after some timestamp
     """
-    return [record["UserID"] for record in records if record["PageID"] == page_id and record["EventTime"] > ts]
+    return {record["UserID"] for record in records if record["PageID"] == page_id and record["EventTime"] > ts}
 
 def get_events_by_device_type(
         records: list[tp.Mapping[str, tp.Any]],
@@ -77,7 +77,7 @@ def get_keys_where_value_is_not_none(r: tp.Mapping[str, tp.Any]) -> list[str]:
     :param r: record of hit-log
     :return: keys where values are defined
     """
-    return [key for key in r.keys() if key is not None]
+    return [key for key in r.keys() if r[key] is not None]
 
 
 def get_record_with_none_if_key_not_in_keys(
@@ -115,4 +115,4 @@ def get_keys_if_key_in_keys(
     :param keys: keys to filter by
     :return: filtered keys
     """
-    return [key for key in r.keys() if key in keys]
+    return {key for key in r.keys() if key in keys}
