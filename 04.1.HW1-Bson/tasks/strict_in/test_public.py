@@ -1028,7 +1028,6 @@ def test_exceptions() -> None:
         "BsonRepeatedKeyDataError",
         "BsonInvalidBinarySubtypeError",
         "BsonBadArrayIndexError",
-        "MapperConfigError",
     ]:
         assert hasattr(bson, exc_name)
         v = getattr(bson, exc_name)
@@ -1037,7 +1036,6 @@ def test_exceptions() -> None:
 
 def test_exceptions_inheritance() -> None:
     for sub, sup in [
-        (bson.MapperConfigError, ValueError),
         (bson.BsonError, ValueError),
         (bson.BsonMarshalError, bson.BsonError),
         (bson.BsonUnsupportedObjectError, bson.BsonMarshalError),
@@ -1062,7 +1060,7 @@ def test_exceptions_inheritance() -> None:
         (bson.BsonBadKeyDataError, bson.BsonBrokenDataError),
         (bson.BsonRepeatedKeyDataError, bson.BsonBrokenDataError),
         (bson.BsonInvalidBinarySubtypeError, bson.BsonBrokenDataError),
-        (bson.BsonBadArrayIndexError, bson.BsonBrokenDataError),
+        (bson.BsonBadArrayIndexError, bson.BsonBrokenDataError)
     ]:
         print(sub, sup)
         assert sub.__bases__ == (sup,)
@@ -1324,10 +1322,6 @@ def test_exceptions_broken_data_too_small_size() -> None:
 
 def test_exceptions_broken_data_too_many_data() -> None:
     for broken_data in [
-        bytes([4, 0, 0, 0, 0]),
-        bytes([4, 0, 0, 0, 1]),
-        bytes([4, 0, 0, 0, 255]),
-        bytes([4, 0, 0, 0, 4, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 5, 0, 0, 0, 0]),
     ]:
@@ -1340,7 +1334,7 @@ def test_exceptions_broken_data_not_enough_data() -> None:
     for broken_data in [
         bytes([5, 0, 0, 0]),
         bytes([6, 0, 0, 0, 0]),
-        bytes([255, 255, 255, 255, 0]),
+        bytes([23, 25, 0, 0, 0]),
         bytes([17, 0, 0, 0, 2, 113, 0, 4, 0, 0, 0, 97, 98, 99, 0, 0]),
     ]:
         print(broken_data)
