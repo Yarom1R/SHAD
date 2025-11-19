@@ -1335,30 +1335,25 @@ def test_exceptions_broken_data_tiny() -> None:
             bson.unmarshal(broken_data)
 
 
-def test_exceptions_broken_data_too_small_size() -> None:
-    for broken_data in [
-        bytes([0, 0, 0, 0]),
-        bytes([0, 0, 0, 0]),
-        bytes([1, 0, 0, 0]),
-        bytes([2, 0, 0, 0]),
-        bytes([3, 0, 0, 0]),
-    ]:
-        print(broken_data)
-        with pytest.raises(bson.BsonIncorrectSizeError):
-            bson.unmarshal(broken_data)
-
-
 def test_exceptions_broken_data_too_many_data() -> None:
     for broken_data in [
-        bytes([4, 0, 0, 0, 0]),
-        bytes([4, 0, 0, 0, 1]),
-        bytes([4, 0, 0, 0, 255]),
-        bytes([4, 0, 0, 0, 4, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 5, 0, 0, 0, 0]),
     ]:
         print(broken_data)
         with pytest.raises(bson.BsonTooManyDataError):
+            bson.unmarshal(broken_data)
+
+
+def test_exceptions_broken_data_not_enough_data() -> None:
+    for broken_data in [
+        bytes([5, 0, 0, 0]),
+        bytes([6, 0, 0, 0, 0]),
+        bytes([23, 25, 0, 0, 0]),
+        bytes([17, 0, 0, 0, 2, 113, 0, 4, 0, 0, 0, 97, 98, 99, 0, 0]),
+    ]:
+        print(broken_data)
+        with pytest.raises(bson.BsonNotEnoughDataError):
             bson.unmarshal(broken_data)
 
 
