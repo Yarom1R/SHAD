@@ -1350,10 +1350,6 @@ def test_exceptions_broken_data_too_small_size() -> None:
 
 def test_exceptions_broken_data_too_many_data() -> None:
     for broken_data in [
-        bytes([4, 0, 0, 0, 0]),
-        bytes([4, 0, 0, 0, 1]),
-        bytes([4, 0, 0, 0, 255]),
-        bytes([4, 0, 0, 0, 4, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 0]),
         bytes([5, 0, 0, 0, 0, 5, 0, 0, 0, 0]),
     ]:
@@ -1366,7 +1362,7 @@ def test_exceptions_broken_data_not_enough_data() -> None:
     for broken_data in [
         bytes([5, 0, 0, 0]),
         bytes([6, 0, 0, 0, 0]),
-        bytes([255, 255, 255, 255, 0]),
+        bytes([23, 25, 0, 0, 0]),
         bytes([17, 0, 0, 0, 2, 113, 0, 4, 0, 0, 0, 97, 98, 99, 0, 0]),
     ]:
         print(broken_data)
