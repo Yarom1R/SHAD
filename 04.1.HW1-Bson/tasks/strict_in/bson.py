@@ -29,7 +29,7 @@ class BsonUnmarshalError(BsonError):
     pass
 class BsonBrokenDataError(BsonUnmarshalError):
     pass
-class BsonIncorrectSizeError(BsonBrokenDataError): 
+class BsonIncorrectSizeError(BsonBrokenDataError):
     pass
 class BsonTooManyDataError(BsonBrokenDataError):
     pass
@@ -130,7 +130,8 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
         return bytes([_TYPE_STRING]) + key_cs + _pack_string_value(value)
     if isinstance(value, dict):
         vid = id(value)
-        if vid in visited: raise BsonCycleDetectedError("Cycle")
+        if vid in visited:
+            raise BsonCycleDetectedError("Cycle")
         visited.add(vid)
         try:
             b = _marshal_doc(value, visited)
@@ -139,29 +140,34 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
         return bytes([_TYPE_DOCUMENT]) + key_cs + b
     if isinstance(value, (list, tuple)):
         vid = id(value)
-        if vid in visited: raise BsonCycleDetectedError("Cycle")
+        if vid in visited:
+            raise BsonCycleDetectedError("Cycle")
         visited.add(vid)
         try:
             parts = bytearray()
             for i,v in enumerate(value):
                 parts.extend(_marshal_elem(str(i), v, visited))
             total = 4 + len(parts) + 1
-            if total > INT32_MAX: raise BsonDocumentTooBigError("Array too big")
+            if total > INT32_MAX:
+                raise BsonDocumentTooBigError("Array too big")
             return bytes([_TYPE_ARRAY]) + key_cs + struct.pack('<i', total) + bytes(parts) + b'\x00'
         finally:
             visited.remove(vid)
     if isinstance(value, (bytes, bytearray)):
         bval = bytes(value); l = len(bval)
-        if l > INT32_MAX: raise BsonBinaryTooBigError("Binary too big")
+        if l > INT32_MAX:
+            raise BsonBinaryTooBigError("Binary too big")
         return bytes([_TYPE_BINARY]) + key_cs + struct.pack('<i', l) + bytes([0]) + bval
     if isinstance(value, bool):
         return bytes([_TYPE_BOOLEAN]) + key_cs + (b'\x01' if value else b'\x00')
     if value is None:
         return bytes([_TYPE_NULL]) + key_cs
     if isinstance(value, datetime):
-        if value.tzinfo is None: raise BsonUnsupportedObjectError("datetime tz required")
+        if value.tzinfo is None:
+            raise BsonUnsupportedObjectError("datetime tz required")
         ms = int(value.astimezone(timezone.utc).timestamp()*1000)
-        if not (INT64_MIN <= ms <= INT64_MAX): raise BsonIntegerTooBigError("datetime out")
+        if not (INT64_MIN <= ms <= INT64_MAX):
+            raise BsonIntegerTooBigError("datetime out")
         return bytes([_TYPE_UTC_DATETIME]) + key_cs + struct.pack('<q', ms)
     if isinstance(value, int):
         if INT32_MIN <= value <= INT32_MAX:
@@ -174,29 +180,38 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
 class _Reader:
     def __init__(self,b:bytes):
         self._b = b; self._len = len(b); self._pos = 0
-    def tell(self): return self._pos
+    def tell(self):
+        return self._pos
     def read(self,n:int)->bytes:
-        if self._pos + n > self._len: raise BsonBrokenDataError("Unexpected end")
+        if self._pos + n > self._len:
+            raise BsonBrokenDataError("Unexpected end")
         r = self._b[self._pos:self._pos+n]; self._pos += n; return r
-    def read_byte(self)->int: return self.read(1)[0]
+    def read_byte(self)->int:
+        return self.read(1)[0]
     def peek(self,n:int)->bytes:
-        if self._pos + n > self._len: raise BsonBrokenDataError("Unexpected end")
+        if self._pos + n > self._len:
+            raise BsonBrokenDataError("Unexpected end")
         return self._b[self._pos:self._pos+n]
     def read_cstring_raw(self, end:int) -> bytes:
         start = self._pos
         idx = self._b.find(b'\x00', start, end)
-        if idx == -1: raise BsonBadStringDataError("Missing cstring terminator")
+        if idx == -1:
+            raise BsonBadStringDataError("Missing cstring terminator")
         raw = self._b[start:idx]
         self._pos = idx+1
         return raw
 
 def unmarshal(data: bytes) -> Dict[str, Any]:
-    if not isinstance(data,(bytes,bytearray)): raise TypeError("bytes-like expected")
+    if not isinstance(data,(bytes,bytearray)):
+        raise TypeError("bytes-like expected")
     b = bytes(data); n = len(b)
-    if n < 4: raise BsonBrokenDataError("Not enough data")
+    if n < 4:
+        raise BsonBrokenDataError("Not enough data")
     (size,) = struct.unpack('<i', b[0:4])
-    if size < DOC_MIN_SIZE: raise BsonIncorrectSizeError("size too small")
-    if size > n: raise BsonNotEnoughDataError("size > provided")
+    if size < DOC_MIN_SIZE:
+        raise BsonIncorrectSizeError("size too small")
+    if size > n:
+        raise BsonNotEnoughDataError("size > provided")
     r = _Reader(b); r.read(4)
     doc = _unmarshal_doc(r, 0, size)
     if r.tell() < n:
