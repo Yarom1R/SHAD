@@ -179,15 +179,22 @@ def _encode_document(doc: Dict[str, Any], seen: set) -> bytes:
     seen.add(doc_id)
 
     try:
-        parts = []
+        parts: list[bytes] = []
         for key in sorted(doc.keys()):
             value = doc[key]
             if isinstance(value, dict):
                 pass
-            parts.append(_encode_element(key, value, seen))
-            current_len = 4 + sum([len(p) for p in parts]) + 1
+
+            elem = _encode_element(key, value, seen)
+            if isinstance(elem, bytearray):
+                elem = bytes(elem)
+
+            parts.append(elem)
+
+            current_len = 4 + sum(len(p) for p in parts) + 1
             if current_len > _MAX_INT32:
                 raise BsonDocumentTooBigError("Document size exceeded int32 limit")
+
         body = b''.join(parts) + b'\x00'
         total_len = 4 + len(body)
         if total_len > _MAX_INT32:
