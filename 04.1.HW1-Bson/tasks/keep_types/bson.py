@@ -625,4 +625,3 @@ def _decode_value_by_type(
         return _SKIP, pos
 
     raise BsonInvalidElementTypeError(f"unsupported type byte: {t:#x}")
-
