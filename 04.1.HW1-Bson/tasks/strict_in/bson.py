@@ -154,7 +154,8 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
         finally:
             visited.remove(vid)
     if isinstance(value, (bytes, bytearray)):
-        bval = bytes(value); l = len(bval)
+        bval = bytes(value)
+        l = len(bval)
         if l > INT32_MAX:
             raise BsonBinaryTooBigError("Binary too big")
         return bytes([_TYPE_BINARY]) + key_cs + struct.pack('<i', l) + bytes([0]) + bval
@@ -179,13 +180,17 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
 
 class _Reader:
     def __init__(self,b:bytes):
-        self._b = b; self._len = len(b); self._pos = 0
+        self._b = b
+        self._len = len(b)
+        self._pos = 0
     def tell(self):
         return self._pos
     def read(self,n:int)->bytes:
         if self._pos + n > self._len:
             raise BsonBrokenDataError("Unexpected end")
-        r = self._b[self._pos:self._pos+n]; self._pos += n; return r
+        r = self._b[self._pos:self._pos+n]
+        self._pos += n
+        return r
     def read_byte(self)->int:
         return self.read(1)[0]
     def peek(self,n:int)->bytes:
@@ -204,7 +209,8 @@ class _Reader:
 def unmarshal(data: bytes) -> Dict[str, Any]:
     if not isinstance(data,(bytes,bytearray)):
         raise TypeError("bytes-like expected")
-    b = bytes(data); n = len(b)
+    b = bytes(data)
+    n = len(b)
     if n < 4:
         raise BsonBrokenDataError("Not enough data")
     (size,) = struct.unpack('<i', b[0:4])
@@ -212,14 +218,17 @@ def unmarshal(data: bytes) -> Dict[str, Any]:
         raise BsonIncorrectSizeError("size too small")
     if size > n:
         raise BsonNotEnoughDataError("size > provided")
-    r = _Reader(b); r.read(4)
+    r = _Reader(b)
+    r.read(4)
     doc = _unmarshal_doc(r, 0, size)
     if r.tell() < n:
         raise BsonTooManyDataError("Extra data after document")
     return doc
 
 def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
-    end = start + size; res:Dict[str,Any]={}; seen=set()
+    end = start + size
+    res:Dict[str,Any]={}
+    seen=set()
     while True:
         if r.tell() >= end:
             raise BsonBrokenDataError("Document truncated")
@@ -246,7 +255,8 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
         if typ == _TYPE_OBJECTID:
             if r.tell()+12 > end:
                 raise BsonBrokenDataError("ObjectId truncated")
-            r.read(12); continue
+            r.read(12)
+            continue
         
         if typ == _TYPE_DOUBLE:
             if r.tell()+8 > end:
@@ -274,7 +284,8 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
             (nsz,) = struct.unpack('<i', r.read(4))
             if nsz < DOC_MIN_SIZE:
                 raise BsonIncorrectSizeError("Nested size too small")
-            nested_start = r.tell()-4; nested_end = nested_start + nsz
+            nested_start = r.tell()-4
+            nested_end = nested_start + nsz
             if nested_end > end:
                 raise BsonBrokenDataError("Nested beyond parent")
             val = _unmarshal_doc(r, nested_start, nsz)
@@ -284,7 +295,8 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
             (nsz,) = struct.unpack('<i', r.read(4))
             if nsz < DOC_MIN_SIZE:
                 raise BsonIncorrectSizeError("Array size too small")
-            nested_start = r.tell()-4; nested_end = nested_start + nsz
+            nested_start = r.tell()-4
+            nested_end = nested_start + nsz
             if nested_end > end:
                 raise BsonBrokenDataError("Array beyond parent")
             arrdoc = _unmarshal_doc(r, nested_start, nsz)
@@ -360,7 +372,8 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
             raw = r.read(length)
             if raw[-1] != 0:
                 raise BsonBrokenDataError("DBPointer missing null")
-            r.read(12); continue
+            r.read(12)
+            continue
         elif typ == _TYPE_CODE:
             if r.tell()+4 > end:
                 raise BsonBrokenDataError("Code length truncated")
@@ -432,19 +445,23 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
         elif typ == _TYPE_INT32:
             if r.tell()+4 > end:
                 raise BsonBrokenDataError("int32 truncated")
-            (ival,) = struct.unpack('<i', r.read(4)); val = int(ival)
+            (ival,) = struct.unpack('<i', r.read(4))
+            val = int(ival)
         elif typ == _TYPE_TIMESTAMP:
             if r.tell()+8 > end:
                 raise BsonBrokenDataError("timestamp truncated")
-            r.read(8); continue
+            r.read(8)
+            continue
         elif typ == _TYPE_INT64:
             if r.tell()+8 > end:
                 raise BsonBrokenDataError("int64 truncated")
-            (ival,) = struct.unpack('<q', r.read(8)); val = int(ival)
+            (ival,) = struct.unpack('<q', r.read(8))
+            val = int(ival)
         elif typ == _TYPE_DECIMAL128:
             if r.tell()+16 > end:
                 raise BsonBrokenDataError("decimal truncated")
-            r.read(16); continue
+            r.read(16)
+            continue
         elif typ in (127,255):
             continue
         else:
