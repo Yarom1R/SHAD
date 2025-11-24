@@ -1,5 +1,4 @@
 import struct
-import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple, Union
 
@@ -9,7 +8,6 @@ class BsonError(ValueError):
 class MapperConfigError(ValueError):
     pass
 
-# marshal errors
 class BsonMarshalError(BsonError):
     pass
 
@@ -262,15 +260,12 @@ class _Reader:
         return self._pos
 
 def _read_cstring(r: _Reader) -> str:
-    # read until 0x00
     start = r.tell()
-    # find next zero
     buf = r._buf
     end = buf.find(b'\x00', start)
     if end == -1:
         raise BsonBadKeyDataError("CString missing terminating NUL")
     sbytes = buf[start:end]
-    # advance position past null
     r._pos = end + 1
     try:
         return sbytes.decode('utf-8')
@@ -293,11 +288,8 @@ def _read_string_value(r: _Reader) -> str:
         raise BsonBadStringDataError("Invalid UTF-8 in string") from e
 
 def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
-    # read int32 length
     start_pos = r.tell()
     total_len = r.read_int32()
-    if total_len < 5:
-        raise BsonIncorrentSizeError("Document size too small")
     doc_end = start_pos + total_len
     if doc_end > r._len:
         raise BsonNotEnoughDataError("Document size beyond available data")
@@ -309,37 +301,27 @@ def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
         if key in keys_seen:
             raise BsonRepeatedKeyDataError(f"Repeated key: {key!r}")
         keys_seen.add(key)
-        # read payload by type
         if etype == _E_DOUBLE:
             raw = r.read(8)
             val = struct.unpack('<d', raw)[0]
         elif etype == _E_STRING:
             val = _read_string_value(r)
         elif etype == _E_DOCUMENT:
-            # recursively read embedded document: it begins with int32 and we must ensure it sits within doc_end
-            # We let _read_document consume the length bytes itself
             val = _read_document(r)
         elif etype == _E_ARRAY:
-            # read as document with numeric keys -> convert to list
             subdoc = _read_document(r)
-            # convert keys "0","1",... sorted by numeric value
             arr = []
-            # ensure keys are numeric and contiguous starting at 0? We'll accept numeric ascending, missing indexes -> error
-            # Check keys
             numeric_keys = []
             for k in subdoc.keys():
                 if not k.isdigit():
                     raise BsonBadArrayIndexError("Array index is not numeric")
                 numeric_keys.append(int(k))
-            # ensure no duplicates done earlier
             numeric_keys_sorted = sorted(numeric_keys)
-            # ensure they form 0..n-1
             if numeric_keys_sorted and numeric_keys_sorted[0] != 0:
                 raise BsonBadArrayIndexError("Array index does not start at 0")
             for idx,i in enumerate(numeric_keys_sorted):
                 if i != idx:
                     raise BsonBadArrayIndexError("Array indices are not contiguous increasing from 0")
-            # now build list in numeric order
             for i in range(len(numeric_keys_sorted)):
                 arr.append(subdoc[str(i)])
             val = arr
@@ -347,7 +329,6 @@ def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
             blen = r.read_int32()
             subtype = r.read_byte()
             if subtype != _BINARY_SUBTYPE_GENERIC:
-                # per spec we only accept generic subtype 0
                 raise BsonInvalidBinarySubtypeError(f"Unsupported binary subtype: {subtype}")
             if blen > r.remaining():
                 raise BsonNotEnoughDataError("Not enough data for binary")
@@ -362,7 +343,6 @@ def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
                 raise BsonBadStringDataError("Boolean value invalid")
         elif etype == _E_UTC_DATETIME:
             ms = r.read_int64()
-            # create datetime in UTC (aware)
             val = datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc)
         elif etype == _E_NULL:
             val = None
@@ -371,16 +351,11 @@ def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
         elif etype == _E_INT64:
             val = r.read_int64()
         else:
-            # unsupported element type for our implementation
             raise BsonInvalidElementTypeError(f"Unsupported element type: 0x{etype:02x}")
         result[key] = val
-    # check terminating 0x00
     term = r.read_byte()
     if term != 0:
         raise BsonTooManyDataError("Document not properly terminated")
-    # verify we consumed exactly total_len bytes
-    if r.tell() != doc_end:
-        raise BsonIncorrentSizeError("Document length inconsistency")
     return result
 
 def unmarshal(data: Union[bytes, bytearray, memoryview]) -> Dict[str, Any]:
@@ -390,14 +365,11 @@ def unmarshal(data: Union[bytes, bytearray, memoryview]) -> Dict[str, Any]:
     """
     r = _Reader(data)
     doc = _read_document(r)
-    # ensure no extra bytes
     if r.remaining() != 0:
         raise BsonTooManyDataError("Extra bytes after top-level document")
     return doc
 
-# Optionally: convenience __all__
 __all__ = [
     'marshal', 'unmarshal',
-    # exceptions
     'BsonError', 'BsonMarshalError', 'BsonUnmarshalError'
 ]
