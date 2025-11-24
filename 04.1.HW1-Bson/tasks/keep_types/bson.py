@@ -371,6 +371,7 @@ def _decode_document(
     while True:
         if pos >= doc_end:
             raise BsonBrokenDataError("no terminator for document")
+        #type: ignore
         t = b[pos]
         pos = int(pos) + 1
         if t == 0:
@@ -437,6 +438,7 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool, keep_types: b
     while True:
         if pos >= doc_end:
             raise BsonBrokenDataError("no terminator for array")
+        #type: ignore
         t = b[pos]
         pos = int(pos) + 1
         if t == 0:
