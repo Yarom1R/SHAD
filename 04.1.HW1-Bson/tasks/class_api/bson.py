@@ -319,7 +319,7 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool) -> Tuple[List
     if doc_end > end:
         raise BsonBrokenDataError("array exceeds container")
     pos = pos_after_len
-    # type : ignore
+    # type: ignore
     arr = []
     seen_indexes: set[int] = set()
     while True:
@@ -339,36 +339,36 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool) -> Tuple[List
             raise BsonBadArrayIndexError("negative index")
         if idx in seen_indexes:
             raise BsonRepeatedKeyDataError("repeated index")
-        # type : ignore
+        # type: ignore
         if python_only and idx != len(arr):
             raise BsonInvalidArrayError("holes are not allowed in strict mode")
         val, pos = _decode_value_by_type(t, b, pos, doc_end, python_only)
-        # type : ignore
+        # type: ignore
         while len(arr) < idx:
             if python_only:
                 raise BsonInvalidArrayError("holes are not allowed in strict mode")
-            # type : ignore
+            # type: ignore
             arr.append(None)
         if val is _SKIP:
             # type : ignore
             if len(arr) == idx:
-                # type : ignore
+                # type: ignore
                 arr.append(None)
             else:
                 # type : ignore
                 arr[idx] = None
         else:
-            # type : ignore
+            # type: ignore
             if len(arr) == idx:
                 # type : ignore
                 arr.append(val)
             else:
-                # type : ignore
+                # type: ignore
                 arr[idx] = val
         seen_indexes.add(idx)
     if pos != doc_end:
         raise BsonBrokenDataError("bad array size alignment")
-    # type : ignore
+    # type: ignore
     return arr, doc_end
 
 def _decode_document(b: bytes, pos: int, end: int, python_only: bool) -> tuple[dict, int]:
@@ -402,7 +402,6 @@ def _decode_document(b: bytes, pos: int, end: int, python_only: bool) -> tuple[d
 
 
 _SKIP = object()
-
 
 def _decode_value_by_type(t: int, b: bytes, pos: int, end: int, python_only: bool) -> tuple[Any, int]:
     if t == 0x01:
