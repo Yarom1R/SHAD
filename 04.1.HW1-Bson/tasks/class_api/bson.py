@@ -355,12 +355,12 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool) -> Tuple[List
                 # type: ignore
                 arr.append(None)
             else:
-                # type : ignore
+                # type: ignore
                 arr[idx] = None
         else:
             # type: ignore
             if len(arr) == idx:
-                # type : ignore
+                # type: ignore
                 arr.append(val)
             else:
                 # type: ignore
