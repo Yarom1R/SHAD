@@ -155,10 +155,10 @@ def _marshal_elem(key: str, value: Any, visited: Set[int]) -> bytes:
             visited.remove(vid)
     if isinstance(value, (bytes, bytearray)):
         bval = bytes(value)
-        l = len(bval)
-        if l > INT32_MAX:
+        lgth = len(bval)
+        if lgth > INT32_MAX:
             raise BsonBinaryTooBigError("Binary too big")
-        return bytes([_TYPE_BINARY]) + key_cs + struct.pack('<i', l) + bytes([0]) + bval
+        return bytes([_TYPE_BINARY]) + key_cs + struct.pack('<i', lgth) + bytes([0]) + bval
     if isinstance(value, bool):
         return bytes([_TYPE_BOOLEAN]) + key_cs + (b'\x01' if value else b'\x00')
     if value is None:
@@ -239,17 +239,17 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
             break
         if not _is_valid_element_code(typ):
             raise BsonInvalidElementTypeError("Invalid type")
-        
+
         try:
             raw_key = r.read_cstring_raw(end)
             key = raw_key.decode('utf-8')
         except UnicodeDecodeError:
             raise BsonBadKeyDataError("Bad utf8 in key")
-        
+
         if key in seen:
             raise BsonRepeatedKeyDataError("Repeated key")
         seen.add(key)
-        
+
         if typ == _TYPE_UNDEFINED:
             continue
         if typ == _TYPE_OBJECTID:
@@ -257,7 +257,7 @@ def _unmarshal_doc(r:_Reader, start:int, size:int) -> Dict[str, Any]:
                 raise BsonBrokenDataError("ObjectId truncated")
             r.read(12)
             continue
-        
+
         if typ == _TYPE_DOUBLE:
             if r.tell()+8 > end:
                 raise BsonBrokenDataError("Double truncated")
