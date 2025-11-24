@@ -208,7 +208,7 @@ def _encode_array(arr: Union[List[Any], Tuple[Any, ...]], seen: set) -> bytes:
         raise BsonCycleDetectedError("Cycle detected in array")
     seen.add(id(arr))
     try:
-        parts = []
+        parts: list[bytes] = []
         idx = 0
         for item in arr:
             key = str(idx)
