@@ -430,6 +430,7 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool, keep_types: b
     if doc_end > end:
         raise BsonBrokenDataError("array exceeds container")
     pos = pos_after_len
+    #type: ignore
     arr: List[Any] = []
     seen_indexes: set[int] = set()
     metadata_text: str | None = None
@@ -455,28 +456,37 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool, keep_types: b
             raise BsonBadArrayIndexError("negative index")
         if idx in seen_indexes:
             raise BsonRepeatedKeyDataError("repeated index")
+        #type: ignore
         if python_only and idx != len(arr):
             raise BsonInvalidArrayError("holes are not allowed in strict mode")
         val, pos = _decode_value_by_type(t, b, pos, doc_end, python_only, keep_types, current_key=idx_str)
+        #type: ignore
         while len(arr) < idx:
             if python_only:
                 raise BsonInvalidArrayError("holes are not allowed in strict mode")
+            #type: ignore
             arr.append(None)
         if val is _SKIP:
+            #type: ignore
             if len(arr) == idx:
+                #type: ignore
                 arr.append(None)
             else:
+                #type: ignore
                 arr[idx] = None
         else:
             if len(arr) == idx:
+                #type: ignore
                 arr.append(val)
             else:
+                #type: ignore
                 arr[idx] = val
         seen_indexes.add(idx)
     if pos != doc_end:
         raise BsonBrokenDataError("bad array size alignment")
     if keep_types and metadata_text:
         tokens = metadata_text.split(":")
+        #type: ignore
         if tokens and len(tokens) == len(arr) + 1 and tokens[0] in ("tuple", "list"):
             container_token = tokens[0]
             elem_tokens = tokens[1:]
@@ -485,14 +495,20 @@ def _decode_array(b: bytes, pos: int, end: int, python_only: bool, keep_types: b
             elem_tokens = tokens
             tupl = False
         for i, token in enumerate(elem_tokens):
+            #type: ignore
             if i < len(arr):
+                #type: ignore
                 v = arr[i]
                 if token == "tuple" and isinstance(v, list):
+                    #type: ignore
                     arr[i] = tuple(v)
                 elif token == "bytearray" and isinstance(v, (bytes, bytearray)):
+                    #type: ignore
                     arr[i] = bytearray(v)
         if tupl:
+            #type: ignore
             return tuple(arr), doc_end
+    #type: ignore
     return arr, doc_end
 
 
