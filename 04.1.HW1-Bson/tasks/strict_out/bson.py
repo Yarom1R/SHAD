@@ -185,7 +185,7 @@ def _encode_document(doc: Dict[str, Any], seen: set) -> bytes:
             if isinstance(value, dict):
                 pass
             parts.append(_encode_element(key, value, seen))
-            current_len = 4 + sum(len(p) for p in parts) + 1
+            current_len = 4 + sum([len(p) for p in parts]) + 1
             if current_len > _MAX_INT32:
                 raise BsonDocumentTooBigError("Document size exceeded int32 limit")
         body = b''.join(parts) + b'\x00'
@@ -207,7 +207,7 @@ def _encode_array(arr: Union[List[Any], Tuple[Any, ...]], seen: set) -> bytes:
             key = str(idx)
             parts.append(_encode_element(key, item, seen))
             idx += 1
-            current_len = 4 + sum(len(p) for p in parts) + 1
+            current_len = 4 + sum([len(p) for p in parts]) + 1
             if current_len > _MAX_INT32:
                 raise BsonDocumentTooBigError("Array/document size exceeded int32 limit")
         body = b''.join(parts) + b'\x00'
@@ -287,7 +287,7 @@ def _read_string_value(r: _Reader) -> str:
     except Exception as e:
         raise BsonBadStringDataError("Invalid UTF-8 in string") from e
 
-def _read_document(r: _Reader, end_pos: int = None) -> Dict[str, Any]:
+def _read_document(r: _Reader) -> Dict[str, Any]:
     start_pos = r.tell()
     total_len = r.read_int32()
     doc_end = start_pos + total_len
