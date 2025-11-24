@@ -3,31 +3,56 @@ import struct
 from datetime import datetime, timezone
 from typing import Any, Dict, Set
 
-class BsonError(ValueError): pass
-class BsonMarshalError(BsonError): pass
-class BsonUnsupportedObjectError(BsonMarshalError): pass
-class BsonUnsupportedKeyError(BsonMarshalError): pass
-class BsonKeyWithZeroByteError(BsonUnsupportedKeyError): pass
-class BsonInputTooBigError(BsonMarshalError): pass
-class BsonBinaryTooBigError(BsonInputTooBigError): pass
-class BsonIntegerTooBigError(BsonInputTooBigError): pass
-class BsonStringTooBigError(BsonInputTooBigError): pass
-class BsonDocumentTooBigError(BsonInputTooBigError): pass
-class BsonCycleDetectedError(BsonMarshalError): pass
-class BsonUnmarshalError(BsonError): pass
-class BsonBrokenDataError(BsonUnmarshalError): pass
-class BsonIncorrectSizeError(BsonBrokenDataError): pass
-class BsonTooManyDataError(BsonBrokenDataError): pass
-class BsonNotEnoughDataError(BsonBrokenDataError): pass
-class BsonInvalidElementTypeError(BsonBrokenDataError): pass
-class BsonInvalidStringError(BsonBrokenDataError): pass
-class BsonStringSizeError(BsonBrokenDataError): pass
-class BsonInconsistentStringSizeError(BsonBrokenDataError): pass
-class BsonBadStringDataError(BsonBrokenDataError): pass
-class BsonBadKeyDataError(BsonBrokenDataError): pass
-class BsonRepeatedKeyDataError(BsonBrokenDataError): pass
-class BsonBadArrayIndexError(BsonBrokenDataError): pass
-class BsonInvalidBinarySubtypeError(BsonBrokenDataError): pass
+class BsonError(ValueError):
+    pass
+class BsonMarshalError(BsonError):
+    pass
+class BsonUnsupportedObjectError(BsonMarshalError):
+    pass
+class BsonUnsupportedKeyError(BsonMarshalError):
+    pass
+class BsonKeyWithZeroByteError(BsonUnsupportedKeyError):
+    pass
+class BsonInputTooBigError(BsonMarshalError):
+    pass
+class BsonBinaryTooBigError(BsonInputTooBigError):
+    pass
+class BsonIntegerTooBigError(BsonInputTooBigError):
+    pass
+class BsonStringTooBigError(BsonInputTooBigError):
+    pass
+class BsonDocumentTooBigError(BsonInputTooBigError):
+    pass
+class BsonCycleDetectedError(BsonMarshalError):
+    pass
+class BsonUnmarshalError(BsonError):
+    pass
+class BsonBrokenDataError(BsonUnmarshalError):
+    pass
+class BsonIncorrectSizeError(BsonBrokenDataError): 
+    pass
+class BsonTooManyDataError(BsonBrokenDataError):
+    pass
+class BsonNotEnoughDataError(BsonBrokenDataError):
+    pass
+class BsonInvalidElementTypeError(BsonBrokenDataError):
+    pass
+class BsonInvalidStringError(BsonBrokenDataError):
+    pass
+class BsonStringSizeError(BsonBrokenDataError):
+    pass
+class BsonInconsistentStringSizeError(BsonBrokenDataError):
+    pass
+class BsonBadStringDataError(BsonBrokenDataError):
+    pass
+class BsonBadKeyDataError(BsonBrokenDataError):
+    pass
+class BsonRepeatedKeyDataError(BsonBrokenDataError):
+    pass
+class BsonBadArrayIndexError(BsonBrokenDataError):
+    pass
+class BsonInvalidBinarySubtypeError(BsonBrokenDataError):
+    pass
 
 _TYPE_DOUBLE = 0x01
 _TYPE_STRING = 0x02
