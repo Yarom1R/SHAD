@@ -8,7 +8,7 @@ def decode_message(data: npt.NDArray[np.ubyte]) -> str:
     data_flatten = np.reshape(data, width * height * 3)
 
     # extract lsb
-    data_flatten = data_flatten & np.ubyte(1)  # pyrefly: ignore
+    data_flatten = data_flatten & np.ubyte(1)
 
     # Packs binary-valued array into 8-bits array.
     data_flatten = np.packbits(data_flatten)
