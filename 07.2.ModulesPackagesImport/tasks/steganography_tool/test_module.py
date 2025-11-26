@@ -3,7 +3,8 @@ import uuid
 
 import numpy as np
 
-from steganography_tool import encode_message, decode_message
+from steganography_tool.encode import encode_message
+from steganography_tool.decode import  decode_message
 from steganography_tool.utils import read_file, write_file, get_base_file
 
 

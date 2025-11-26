@@ -1,5 +1,19 @@
+[project]
+name = "steganography_tool"
+version = "0.1.0"
+description = "Simple steganography tool"
+authors = [
+    { name = "Yaromir", email = "aaa@aaa.com" }
+]
+requires-python = ">=3.10"
+
+dependencies = [
+    "Pillow"
+]
+
 [build-system]
-requires = ["setuptools >= 61.0.0", "wheel"]
+requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
-# TODO: your metadata
+[project.scripts]
+steganography-tool = "steganography_tool.cli:cli"
