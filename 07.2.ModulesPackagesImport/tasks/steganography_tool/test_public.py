@@ -31,8 +31,7 @@ def test_structure() -> None:
 
 def test_import_module_import() -> None:
     try:
-        from steganography_tool.decode import decode_message  # noqa: F401
-        from steganography_tool.encode import encode_message
+        from steganography_tool import encode_message, decode_message  # noqa: F401
     except ImportError as e:
         assert False, f'Please, mind package structure: {e}'
 
