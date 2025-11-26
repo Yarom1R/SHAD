@@ -46,3 +46,4 @@ class PasswordManager:
             raise PasswordLengthError(f'Password length should be >= {PASS_LEN_MIN}')
 
         return generate_urlsafe_password(pass_len)
+    
