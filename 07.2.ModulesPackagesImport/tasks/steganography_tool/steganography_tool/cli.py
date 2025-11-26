@@ -15,6 +15,7 @@ def cli():
 def load_lenna():
     """Load lenna.png bundled in the package"""
     path = importlib.resources.files("steganography_tool").joinpath("lenna.png")
+    #type: ignore
     img = Image.open(path).convert("RGB")
     return np.array(img)
 
@@ -36,8 +37,7 @@ def encode(output_filename, secret_message):
     data = load_lenna()
     encoded = encode_message(data, secret_message)
     save_image(encoded, output_filename)
-    # encode does not need to output message — tests only check exit code
-    click.echo("")  # ensure clean output
+    click.echo("")
 
 
 @cli.command(help="Decode and print secret message from INPUT_FILENAME")
