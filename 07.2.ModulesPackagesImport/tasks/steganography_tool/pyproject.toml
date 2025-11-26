@@ -8,8 +8,11 @@ authors = [
 requires-python = ">=3.10"
 
 dependencies = [
-    "Pillow", "click", "setuptools", "lenna.png"
+    "Pillow", "click", "setuptools"
 ]
+
+[tool.setuptools.package-data]
+steganography_tool = ["lenna.png"]
 
 [build-system]
 requires = ["setuptools", "wheel"]
