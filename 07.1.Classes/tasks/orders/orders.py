@@ -1,38 +1,64 @@
 from dataclasses import dataclass, field, InitVar
-from abc import ABC
-
+from abc import ABC, abstractmethod
+from typing import List
 
 DISCOUNT_PERCENTS = 15
 
 
+@dataclass(order=True, frozen=True)
 class Item:
-    # note: you might want to change the order of fields
-    cost: int
+    item_id: int = field(compare=False)
     title: str
-    item_id: int
+    cost: float
+
+    def __post_init__(self):
+        assert self.title, "Item.title must be non-empty"
+        assert self.cost > 0, "Item.cost must be positive"
 
 
-# You may set `# type: ignore` on this class
-# It is [a really old issue](https://github.com/python/mypy/issues/5374)
-# But seems to be solved
+
 @dataclass
 class Position(ABC):
     item: Item
 
-    def cost(self):
+    @property
+    @abstractmethod
+    def cost(self) -> float:
         pass
 
 
+
+@dataclass
 class CountedPosition(Position):
-    count: int
+    count: int = 1
+
+    @property
+    def cost(self) -> float:
+        return self.item.cost * self.count
 
 
+
+@dataclass
 class WeightedPosition(Position):
-    weight: float
+    weight: float = 1.0
+
+    @property
+    def cost(self) -> float:
+        return self.item.cost * self.weight
 
 
+
+@dataclass
 class Order:
     order_id: int
-    positions: list[Position]
-    cost: int
-    have_promo: bool
+    positions: List[Position] = field(default_factory=list)
+    have_promo: InitVar[bool] = False
+    cost: int = field(init=False)
+
+    def __post_init__(self, have_promo: bool):
+        total = sum(pos.cost for pos in self.positions)
+
+        if have_promo:
+            total *= (100 - DISCOUNT_PERCENTS) / 100
+
+        self.cost = int(total)
