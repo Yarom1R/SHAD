@@ -106,9 +106,11 @@ def dead_lucky(df: pd.DataFrame) -> float:
     :return: ratio of dead lucky passengers
     """
     lucky_mask = df["Ticket"].apply(is_lucky)
-    lucky_df = df[lucky_mask]
+    lucky_df = df.loc[lucky_mask]
 
     if lucky_df.empty:
         return 0.0
 
-    return float((lucky_df["Survived"] == 0).mean())
+    survived_series = lucky_df.loc[:, "Survived"]
+    dead_ratio = (survived_series == 0).mean()
+    return float(dead_ratio)
