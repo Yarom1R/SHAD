@@ -1,5 +1,4 @@
 import typing as tp
-import numpy as np
 import pandas as pd
 
 
@@ -66,7 +65,9 @@ def mean_price(df: pd.DataFrame, tickets: tp.Iterable[str]) -> float:
     :param tickets: list of tickets,
     :return: mean fare for this tickets
     """
-    return df[df["Ticket"].isin(tickets)]["Fare"].mean()
+    ticket_list = list(tickets)
+    fares = df[df["Ticket"].isin(ticket_list)]["Fare"].mean()
+    return float(fares)
 
 
 def max_size_group(df: pd.DataFrame, columns: list[str]) -> tp.Iterable[tp.Any]:
@@ -80,15 +81,18 @@ def max_size_group(df: pd.DataFrame, columns: list[str]) -> tp.Iterable[tp.Any]:
     return idx if isinstance(idx, tuple) else (idx,)
 
 def is_lucky(ticket: str) -> bool:
+    """
+    Docstring
+    """
     if not ticket.isdigit():
         return False
-    n = len(ticket)
-    if n % 2 != 0:
+    if len(ticket) % 2 != 0:
         return False
-    half = n // 2
-    s1 = sum(map(int, ticket[:half]))
-    s2 = sum(map(int, ticket[half:]))
-    return s1 == s2
+
+    mid = len(ticket) // 2
+    first = sum(int(c) for c in ticket[:mid])
+    second = sum(int(c) for c in ticket[mid:])
+    return first == second
 
 def dead_lucky(df: pd.DataFrame) -> float:
     """
@@ -103,6 +107,8 @@ def dead_lucky(df: pd.DataFrame) -> float:
     """
     lucky_mask = df["Ticket"].apply(is_lucky)
     lucky_df = df[lucky_mask]
+
     if lucky_df.empty:
-        return float("nan")
-    return lucky_df["Survived"].eq(0).mean()
+        return 0.0
+
+    return float((lucky_df["Survived"] == 0).mean())
