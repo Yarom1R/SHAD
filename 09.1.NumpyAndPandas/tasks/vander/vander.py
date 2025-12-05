@@ -8,3 +8,7 @@ def vander(array: npt.NDArray[np.float64 | np.int_]) -> npt.NDArray[np.float64]:
     :param array: input array,
     :return: vandermonde matrix
     """
+    x = np.asarray(array, dtype=float)
+    n = x.size
+    powers = np.arange(0, n)
+    return x.reshape(-1, 1) ** powers
