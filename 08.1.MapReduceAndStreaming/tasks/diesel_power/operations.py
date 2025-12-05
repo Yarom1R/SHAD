@@ -162,7 +162,6 @@ class Reduce(Operation):
             next_row = next(it)
         except StopIteration:
             return
-            yield  # pragma: no cover
 
         while next_row is not None:
             cur_key = tuple(next_row[k] for k in self._keys)
@@ -179,6 +178,7 @@ class Reduce(Operation):
                 return
 
             g = group_gen()
+            # type: ignore
             yield from self._reducer(self._keys, g)
             for _ in g:
                 pass
@@ -191,7 +191,6 @@ class FirstReducer(Reducer):
             r = next(it)
         except StopIteration:
             return
-            yield  # pragma: no cover
         yield r
 
 
@@ -236,7 +235,6 @@ class TermFrequency(Reducer):
             first = next(it)
         except StopIteration:
             return
-            yield  # pragma: no cover
 
         counts: dict[tp.Any, int] = {}
         total = 1
@@ -265,7 +263,6 @@ class Count(Reducer):
             first = next(it)
         except StopIteration:
             return
-            yield  # pragma: no cover
 
         cnt = 1
         for _ in it:
@@ -285,7 +282,6 @@ class Sum(Reducer):
             first = next(it)
         except StopIteration:
             return
-            yield  # pragma: no cover
 
         total = first[self._column]
         for r in it:
@@ -424,12 +420,10 @@ class InnerJoiner(Joiner):
             a0 = next(itA)
         except StopIteration:
             return
-            yield
         try:
             b0 = next(itB)
         except StopIteration:
             return
-            yield
 
         yield _merge_two_rows(keys, a0, b0, self._a_suffix, self._b_suffix)
 
@@ -467,7 +461,6 @@ class LeftJoiner(Joiner):
             a0 = next(itA)
         except StopIteration:
             return
-            yield
         try:
             b0 = next(itB)
         except StopIteration:
@@ -513,7 +506,6 @@ class RightJoiner(Joiner):
             b0 = next(itB)
         except StopIteration:
             return
-            yield
         try:
             a0 = next(itA)
         except StopIteration:
@@ -566,7 +558,6 @@ class OuterJoiner(Joiner):
 
         if a0 is None and b0 is None:
             return
-            yield
         if a0 is None:
             yield dict(b0)
             for b in itB:
