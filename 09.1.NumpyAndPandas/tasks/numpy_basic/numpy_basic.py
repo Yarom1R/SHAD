@@ -15,6 +15,7 @@ def construct_array(
     :param col_indices: list of column indices
     :return: matrix slice
     """
+    return matrix[row_indices, col_indices]
 
 
 def detect_identic(
@@ -27,6 +28,9 @@ def detect_identic(
     :param rhs_array: second array
     :return: True if input arrays are equal, False otherwise
     """
+    lhs = np.asarray(lhs_array)
+    rhs = np.asarray(rhs_array)
+    return np.array_equal(lhs, rhs)
 
 
 def mean_channel(X: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
@@ -36,6 +40,7 @@ def mean_channel(X: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
     :param X: color image
     :return: array of size 3 with average values
     """
+    return X.reshape(-1, 3).mean(axis=0)
 
 
 def get_unique_rows(X: npt.NDArray[np.int_]) -> npt.NDArray[np.int_]:
@@ -44,6 +49,7 @@ def get_unique_rows(X: npt.NDArray[np.int_]) -> npt.NDArray[np.int_]:
     :param X: matrix
     :return: matrix of unique rows
     """
+    return np.unique(X, axis=0)
 
 
 def construct_matrix(
@@ -55,3 +61,6 @@ def construct_matrix(
     :param second_array: second array
     :return: constructed matrix
     """
+    a = np.asarray(first_array).reshape(-1, 1)
+    b = np.asarray(second_array).reshape(-1, 1)
+    return np.concatenate((a, b), axis=1)
