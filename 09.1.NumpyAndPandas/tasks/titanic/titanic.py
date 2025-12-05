@@ -1,5 +1,5 @@
 import typing as tp
-
+import numpy as np
 import pandas as pd
 
 
@@ -9,6 +9,15 @@ def male_age(df: pd.DataFrame) -> float:
     :param df: dataframe
     :return: mean age
     """
+    return (
+        df[df["Sex"].eq("male")]
+        .loc[lambda x: x["Survived"].eq(1)]
+        .loc[lambda x: x["Embarked"].eq("S")]
+        .loc[lambda x: x["Fare"].gt(30)]
+        ["Age"]
+        .dropna()
+        .mean()
+    )
 
 
 def nan_columns(df: pd.DataFrame) -> tp.Iterable[str]:
@@ -17,6 +26,7 @@ def nan_columns(df: pd.DataFrame) -> tp.Iterable[str]:
     :param df: dataframe
     :return: series of columns
     """
+    return df.columns[df.isna().any()].tolist()
 
 
 def class_distribution(df: pd.DataFrame) -> pd.Series:
@@ -25,6 +35,11 @@ def class_distribution(df: pd.DataFrame) -> pd.Series:
     :param df: dataframe
     :return: series with ratios
     """
+    return (
+        df["Pclass"]
+        .value_counts(normalize=True)
+        .sort_index()
+    )
 
 
 def families_count(df: pd.DataFrame, k: int) -> int:
@@ -34,6 +49,14 @@ def families_count(df: pd.DataFrame, k: int) -> int:
     :param k: number of members,
     :return: number of families
     """
+    return (
+        df["Name"]
+        .str.split(",", n=1)
+        .str[0]
+        .value_counts()
+        .gt(k)
+        .sum()
+    )
 
 
 def mean_price(df: pd.DataFrame, tickets: tp.Iterable[str]) -> float:
@@ -43,6 +66,7 @@ def mean_price(df: pd.DataFrame, tickets: tp.Iterable[str]) -> float:
     :param tickets: list of tickets,
     :return: mean fare for this tickets
     """
+    return df[df["Ticket"].isin(tickets)]["Fare"].mean()
 
 
 def max_size_group(df: pd.DataFrame, columns: list[str]) -> tp.Iterable[tp.Any]:
@@ -52,7 +76,19 @@ def max_size_group(df: pd.DataFrame, columns: list[str]) -> tp.Iterable[tp.Any]:
     :param columns: columns for grouping,
     :return: list of most common combination
     """
+    idx = df[columns].value_counts().idxmax()
+    return idx if isinstance(idx, tuple) else (idx,)
 
+def is_lucky(ticket: str) -> bool:
+    if not ticket.isdigit():
+        return False
+    n = len(ticket)
+    if n % 2 != 0:
+        return False
+    half = n // 2
+    s1 = sum(map(int, ticket[:half]))
+    s2 = sum(map(int, ticket[half:]))
+    return s1 == s2
 
 def dead_lucky(df: pd.DataFrame) -> float:
     """
@@ -65,3 +101,8 @@ def dead_lucky(df: pd.DataFrame) -> float:
     :param df: dataframe,
     :return: ratio of dead lucky passengers
     """
+    lucky_mask = df["Ticket"].apply(is_lucky)
+    lucky_df = df[lucky_mask]
+    if lucky_df.empty:
+        return float("nan")
+    return lucky_df["Survived"].eq(0).mean()
