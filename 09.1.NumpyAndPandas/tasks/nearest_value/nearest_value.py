@@ -10,3 +10,8 @@ def nearest_value(matrix: npt.NDArray[np.float64], value: float) -> float | None
     :param value: value to find
     :return: nearest value in matrix or None
     """
+    matrix = np.asarray(matrix)
+    if matrix.size == 0:
+        return None
+    idx = np.abs(matrix - value).argmin()
+    return float(matrix.reshape(-1)[idx])
