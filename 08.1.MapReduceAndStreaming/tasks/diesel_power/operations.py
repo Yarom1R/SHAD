@@ -559,6 +559,7 @@ class OuterJoiner(Joiner):
         if a0 is None and b0 is None:
             return
         if a0 is None:
+            #type: ignore
             yield dict(b0)
             for b in itB:
                 yield dict(b)
