@@ -8,3 +8,11 @@ def add_zeros(x: npt.NDArray[np.int_]) -> npt.NDArray[np.int_]:
     :param x: array,
     :return: array with zeros inserted
     """
+    if len(x) == 0:
+        return []
+    x = np.asarray(x)
+    n = x.size
+    out = np.zeros(2 * n - 1, dtype=x.dtype)
+    out[0::2] = x
+
+    return out
