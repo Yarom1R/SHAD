@@ -10,5 +10,5 @@ def vander(array: npt.NDArray[np.float64 | np.int_]) -> npt.NDArray[np.float64]:
     """
     x = np.asarray(array, dtype=float)
     n = x.size
-    powers = np.arange(0, n)
+    powers = np.arange(0, n, dtype=float)
     return x.reshape(-1, 1) ** powers
