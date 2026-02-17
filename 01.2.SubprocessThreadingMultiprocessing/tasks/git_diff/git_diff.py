@@ -21,7 +21,7 @@ def get_changed_dirs(git_path: Path, from_commit_hash: str, to_commit_hash: str)
         check=True,
     )
 
-    changed_dirs: set[Path] = set()
+    changed_dirs = set()
 
     for line in result.stdout.splitlines():
         line = line.strip()
