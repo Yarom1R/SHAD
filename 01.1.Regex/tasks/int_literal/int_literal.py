@@ -5,9 +5,9 @@ RE_INT_LITERAL = re.compile(
     r"""
     ^\s*
     (
-        0[xX][0-9a-fA-F]+   # hex literal
+        0[xX][0-9a-fA-F]+
         |
-        \d+                 # decimal literal
+        \d+
     )
     (?=\s|$|[+\-*/])
     """,
