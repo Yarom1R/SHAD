@@ -38,11 +38,9 @@ class Frame:
         for instruction in dis.get_instructions(self.code):
             opname = instruction.opname.lower() + "_op"
             if hasattr(self, opname):
-                # Передаем объект instruction целиком
                 getattr(self, opname)(instruction)
         return self.return_value
 
-    # --- Обновленные методы (принимают instr вместо arg) ---
 
     def resume_op(self, instr: dis.Instruction) -> None:
         pass
@@ -66,12 +64,10 @@ class Frame:
             val = self.builtins[name]
         else:
             raise NameError(f"name '{name}' is not defined")
-        
-        # Если в LOAD_NAME в будущем понадобится поддержка NULL бита:
+
         self.push(val)
 
     def load_global_op(self, instr: dis.Instruction) -> None:
-        # В 3.11+ проверяем флаг PUSH_NULL
         name = instr.argval
         if name in self.globals:
             val = self.globals[name]
@@ -80,10 +76,8 @@ class Frame:
         else:
             raise NameError(f"global name '{name}' is not defined")
 
-        # 2. ПОРЯДОК ДЛЯ CALL 3.13: [Callable, NULL/Self]
-        # Значит Callable должен быть глубже в стеке
-        self.push(val) 
-        
+        self.push(val)
+        #type: ignore
         if instr.arg & 1:
             self.push(None)
 
@@ -96,8 +90,7 @@ class Frame:
     def call_op(self, instr: dis.Instruction) -> None:
         arg_count = instr.argval
         arguments = self.popn(arg_count)
-        
-        # Теперь self.pop() достанет None (NULL), а следующий pop() - функцию
+
         maybe_self = self.pop()
         f = self.pop()
 
@@ -105,7 +98,6 @@ class Frame:
             arguments.insert(0, maybe_self)
 
         if f is None:
-            # Это защита от дебага
             raise TypeError("Found None instead of callable on stack. Check LOAD_GLOBAL order.")
 
         result = f(*arguments)
@@ -125,7 +117,7 @@ class Frame:
         }
         rhs = self.pop()
         lhs = self.pop()
-        # Используем instr.arg для получения кода операции (13 для +=)
+        #type: ignore
         operation = BINARY_OPS.get(instr.arg)
         if operation is None:
             raise NotImplementedError(f"Binary operation {instr.arg} ({instr.argval}) not supported")
@@ -134,7 +126,6 @@ class Frame:
     def make_function_op(self, instr: dis.Instruction) -> None:
         code_obj = self.pop()
 
-        # Используйте вашу полную версию bind_args здесь
         def bind_args(func, *args, **kwargs):
             code = func.__code__
             arg_count = code.co_argcount
@@ -179,19 +170,16 @@ class UserFunction:
 
     def __call__(self, *args, **kwargs):
         parsed_args = self.bind_args(self, *args, **kwargs)
-        # При вызове функции создаем фрейм с захваченными глобалами
         frame = Frame(self.__code__, self.__builtins__, self.__globals__, parsed_args)
         return frame.run()
 
 
 class VirtualMachine:
     def run(self, code_obj: types.CodeType) -> tp.Any:
-        # Глобальный контекст для запускаемого скрипта
         globals_context: dict[str, tp.Any] = {}
-        # Используем встроенные функции текущего процесса
         builtins_dict = builtins.__dict__
         if '__builtins__' not in globals_context:
             globals_context['__builtins__'] = builtins_dict
-            
+
         frame = Frame(code_obj, builtins_dict, globals_context, globals_context)
         return frame.run()
