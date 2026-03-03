@@ -16,7 +16,7 @@ def count_operations(source_code: types.CodeType) -> dict[str, int]:
             temp_dct = count_operations(instruction.argval)
             for k in temp_dct:
                 operation_counts[k] += temp_dct[k]
-    
+
     return dict(operation_counts)
 
 
