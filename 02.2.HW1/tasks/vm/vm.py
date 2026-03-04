@@ -35,10 +35,21 @@ class Frame:
         return []
 
     def run(self) -> tp.Any:
-        for instruction in dis.get_instructions(self.code):
-            opname = instruction.opname.lower() + "_op"
+        self.instructions = list(dis.get_instructions(self.code))
+        self.offset_to_index = {instr.offset: i for i, instr in enumerate(self.instructions)}
+        self.instruction_pointer = 0
+
+        while self.instruction_pointer < len(self.instructions):
+            instruction = self.instructions[self.instruction_pointer]
+            self.instruction_pointer += 1
+
+            opname = instruction.opname.lower() + '_op'
             if hasattr(self, opname):
                 getattr(self, opname)(instruction)
+
+            if self.return_value is not None:
+                break
+
         return self.return_value
 
 
@@ -153,6 +164,114 @@ class Frame:
 
     def pop_top_op(self, instr: dis.Instruction) -> None:
         self.pop()
+
+    def unpack_sequence_op(self, instr: dis.Instruction):
+        seq = self.pop()
+        items = list(seq)
+        if len(items) != instr.arg:
+            raise ValueError(f"Expected {instr.arg} values to unpack, got {len(items)}")
+        for item in reversed(items):
+            self.push(item)
+
+    def compare_op_op(self, instr: dis.Instruction):
+        COMPARE_OPS = {
+            0: operator.lt, 1: operator.le,
+            2: operator.eq, 3: operator.ne,
+            4: operator.gt, 5: operator.ge,
+        }
+        #type: ignore
+        opi = instr.arg >> 5
+        #type: ignore
+        coerce_to_bool = bool(instr.arg & 16)
+
+        rhs = self.pop()
+        lhs = self.pop()
+        result = COMPARE_OPS[opi](lhs, rhs)
+
+        if coerce_to_bool:
+            result = bool(result)
+
+        self.push(result)
+
+    def pop_jump_if_false_op(self, instr: dis.Instruction):
+        val = self.pop()
+        if val is False:
+            self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def pop_jump_if_true_op(self, instr: dis.Instruction):
+        val = self.pop()
+        if val is True:
+            self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def jump_forward_op(self, instr: dis.Instruction):
+        self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def jump_backward_op(self, instr: dis.Instruction):
+        self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def to_bool_op(self, instr: dis.Instruction):
+        val = self.pop()
+        self.push(bool(val))
+
+    def get_iter_op(self, instr: dis.Instruction):
+        self.push(iter(self.pop()))
+
+    def for_iter_op(self, instr: dis.Instruction):
+        iterator = self.top()
+        try:
+            val = next(iterator)
+            self.push(val)
+        except StopIteration:
+            self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def end_for_op(self, instr: dis.Instruction):
+        pass
+
+    def binary_slice_op(self, instr: dis.Instruction):
+        end = self.pop()
+        start = self.pop()
+        container = self.pop()
+        self.push(container[start:end])
+
+    def build_slice_op(self, instr: dis.Instruction):
+        if instr.arg == 2:
+            end = self.pop()
+            start = self.pop()
+            self.push(slice(start, end))
+        elif instr.arg == 3:
+            step = self.pop()
+            end = self.pop()
+            start = self.pop()
+            self.push(slice(start, end, step))
+        else:
+            raise TypeError()
+
+    def delete_subscr_op(self, instr: dis.Instruction):
+        key = self.pop()
+        container = self.pop()
+        del container[key]
+
+    def binary_subscr_op(self, instr: dis.Instruction):
+        key = self.pop()
+        container = self.pop()
+        self.push(container[key])
+
+    def build_list_op(self, instr: dis.Instruction):
+        count = instr.arg
+        if count == 0:
+            value = []
+        else:
+            #type: ignore
+            value = list(self.popn(count))
+        self.push(value)
+
+    def store_slice_op(self, instr: dis.Instruction):
+        end = self.pop()
+        start = self.pop()
+        container = self.pop()
+        values = self.pop()
+        container[start:end] = values
+
 
 
 class UserFunction:
