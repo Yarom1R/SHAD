@@ -11,7 +11,8 @@ class Frame:
                  frame_code: types.CodeType,
                  frame_builtins: dict[str, tp.Any],
                  frame_globals: dict[str, tp.Any],
-                 frame_locals: dict[str, tp.Any]) -> None:
+                 frame_locals: dict[str, tp.Any],
+                 closure: tp.Optional[tuple] = None) -> None:
         self.code = frame_code
         self.builtins = frame_builtins
         self.globals = frame_globals
@@ -26,6 +27,7 @@ class Frame:
         self.offset_to_index = {instr.offset: i for i, instr in enumerate(self.instructions)}
         self.instruction_pointer = 0
         self.cells: dict[str, types.CellType] = {}
+        self.closure = closure
 
     def top(self) -> tp.Any:
         return self.data_stack[-1]
@@ -290,6 +292,16 @@ class Frame:
             result = bool(result)
 
         self.push(result)
+
+    def pop_jump_if_none_op(self, instr: dis.Instruction):
+        val = self.pop()
+        if val is None:
+            self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def pop_jump_if_not_none_op(self, instr: dis.Instruction):
+        val = self.pop()
+        if val is not None:
+            self.instruction_pointer = self.offset_to_index[instr.jump_target]
 
     def pop_jump_if_false_op(self, instr: dis.Instruction):
         val = self.pop()
@@ -563,7 +575,6 @@ class Frame:
         Вспомогательный метод для реализации INTRINSIC_IMPORT_STAR.
         Копирует атрибуты модуля в локальные переменные фрейма.
         """
-
         if hasattr(module, "__all__"):
             names = module.__all__
         else:
@@ -758,11 +769,26 @@ class Frame:
         elif invert == 1:
             self.push(lhs not in rhs)
 
-    def load_deref_op(self, instr: dis.Instruction):
+    def copy_free_vars_op(self, instr: dis.Instruction):
+        n = instr.arg
+        if self.closure:
+            #type: ignore
+            for i in range(n):
+                name = self.code.co_freevars[i]
+                #type: ignore
+                self.locals[name] = self.closure[i]
 
+    def make_cell_op(self, instr: dis.Instruction):
         name = instr.argval
-        cell = self.cells[name]
+        val = self.locals.get(name, NULL)
+        if val is not NULL:
+            self.locals[name] = types.CellType(val)
+        else:
+            self.locals[name] = types.CellType()
 
+    def load_deref_op(self, instr: dis.Instruction):
+        name = instr.argval
+        cell = self.locals[name]
         try:
             val = cell.cell_contents
             self.push(val)
@@ -772,7 +798,7 @@ class Frame:
     def store_deref_op(self, instr: dis.Instruction):
         val = self.pop()
         name = instr.argval
-        cell = self.cells[name]
+        cell = self.locals[name]
         cell.cell_contents = val
 
 class VMGenerator:
@@ -819,11 +845,15 @@ class UserFunction:
         return types.MethodType(self, instance)
 
     def __call__(self, *args, **kwargs):
-        if len(args) == 1 and isinstance(args[0], dict) and not kwargs:
+        if len(args) == 1 and self.__code__.co_argcount == 0 and not kwargs:
             f_locals = args[0]
         else:
             f_locals = self.bind_args(self, *args, **kwargs)
+
         frame = Frame(self.__code__, self.__builtins__, self.__globals__, f_locals)
+        if self.__closure__:
+            frame.closure = self.__closure__
+
         result = frame.run()
 
         if result is None and "__module__" in frame.locals:
@@ -835,7 +865,9 @@ class VirtualMachine:
     def run(self, code_obj: types.CodeType) -> tp.Any:
         globals_context: dict[str, tp.Any] = {
             '__name__': '__main__',
-            '__builtins__': builtins.__dict__
+            '__builtins__': builtins.__dict__,
+            '__doc__': None,
+            '__package__': None,
         }
         builtins_dict = builtins.__dict__
         frame = Frame(code_obj, builtins_dict, globals_context, globals_context)
