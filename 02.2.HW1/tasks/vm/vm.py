@@ -25,6 +25,7 @@ class Frame:
         self.instructions = list(dis.get_instructions(self.code))
         self.offset_to_index = {instr.offset: i for i, instr in enumerate(self.instructions)}
         self.instruction_pointer = 0
+        self.cells: dict[str, types.CellType] = {}
 
     def top(self) -> tp.Any:
         return self.data_stack[-1]
@@ -46,6 +47,7 @@ class Frame:
         self.yield_occured = False
         self.return_occured = False
 
+
         while self.instruction_pointer < len(self.instructions):
             instruction = self.instructions[self.instruction_pointer]
             self.instruction_pointer += 1
@@ -53,7 +55,6 @@ class Frame:
             opname = instruction.opname.lower() + '_op'
             if hasattr(self, opname):
                 getattr(self, opname)(instruction)
-
 
             if self.yield_occured:
                 return self.yielded_value
@@ -112,15 +113,17 @@ class Frame:
     def call_op(self, instr: dis.Instruction) -> None:
         arg_count = instr.argval
         arguments = self.popn(arg_count)
-
         maybe_self = self.pop()
         f = self.pop()
 
         if maybe_self is not NULL:
             arguments.insert(0, maybe_self)
 
-        if f is None:
-            raise TypeError("Found None instead of callable on stack. Check LOAD_GLOBAL order.")
+        if getattr(f, "__name__", "") == "__build_class__":
+            orig_body = arguments[0]
+            def class_body_wrapper(*a, **kw):
+                return orig_body(*a, **kw)
+            arguments[0] = class_body_wrapper
 
         result = f(*arguments)
         self.push(result)
@@ -228,6 +231,26 @@ class Frame:
 
         user_fn = UserFunction(code_obj, self.globals, self.builtins, bind_args)
         self.push(user_fn)
+
+    def set_function_attribute_op(self, instr: dis.Instruction) -> None:
+        func = self.pop()
+        attr_val = self.pop()
+
+        flag = instr.arg
+        #type: ignore
+        if flag & 0x01:
+            func.__defaults__ = attr_val
+        #type: ignore
+        if flag & 0x02:
+            func.__kwdefaults__ = attr_val
+        #type: ignore
+        if flag & 0x04:
+            func.__annotations__ = attr_val
+        #type: ignore
+        if flag & 0x08:
+            func.__closure__ = attr_val
+
+        self.push(func)
 
     def return_value_op(self, instr: dis.Instruction) -> None:
         self.return_value = self.pop()
@@ -346,7 +369,8 @@ class Frame:
     def list_extend_op(self, instr: dis.Instruction):
         i = instr.arg
         seq = self.pop()
-        list.extend(self.data_stack[-i], seq)
+        target_list = self.data_stack[-i]
+        list.extend(target_list, seq)
 
     def build_const_key_map_op(self, instr: dis.Instruction):
         count = instr.arg
@@ -405,10 +429,45 @@ class Frame:
         container[key] = value
 
     def load_fast_op(self, instr: dis.Instruction):
-        self.push(self.locals[instr.argval])
+        name = instr.argval
+        if isinstance(name, tuple):
+            name = name[0]
+
+        val = self.locals.get(name, NULL)
+        if val is NULL:
+            raise UnboundLocalError(f"local variable '{name}' referenced before assignment")
+        self.push(val)
+
+    def _get_names(self, argval: tp.Any) -> list[str]:
+        if isinstance(argval, tuple):
+            return list(argval)
+        if isinstance(argval, str) and "," in argval:
+            return [n.strip() for n in argval.split(",")]
+        return [argval]
+
+    def load_fast_load_fast_op(self, instr: dis.Instruction):
+        attr = instr.argval
+        if isinstance(attr, str):
+            names = [n.strip() for n in attr.split(",")]
+        else:
+            names = attr
+
+        val1 = self.locals.get(names[0], NULL)
+        val2 = self.locals.get(names[1], NULL)
+
+        if val1 is NULL:
+            raise UnboundLocalError(f"local variable '{names[0]}' referenced before assignment")
+        if val2 is NULL:
+            raise UnboundLocalError(f"local variable '{names[1]}' referenced before assignment")
+
+        self.push(val1)
+        self.push(val2)
 
     def store_fast_op(self, instr: dis.Instruction):
-        self.locals[instr.argval] = self.pop()
+        name = instr.argval
+        if isinstance(name, tuple):
+            name = name[0]
+        self.locals[name] = self.pop()
 
     def load_attr_op(self, instr: dis.Instruction):
         namei = instr.arg
@@ -523,6 +582,199 @@ class Frame:
         else:
             raise TypeError("RERAISE: Top of stack is not an exception")
 
+    def import_name_op(self, instr: dis.Instruction):
+        fromlist = self.pop()
+        level = self.pop()
+        module_name = instr.argval
+
+        module = builtins.__import__(
+            module_name,
+            self.globals,
+            self.locals,
+            fromlist,
+            level
+        )
+
+        self.push(module)
+
+    def import_from_op(self, instr: dis.Instruction):
+        module = self.top()
+        name = instr.argval
+
+        attr = getattr(module, name)
+        self.push(attr)
+
+    def call_kw_op(self, instr: dis.Instruction):
+        argc = instr.argval
+        kw_names = self.pop()
+
+        num_kwargs = len(kw_names)
+        num_pos_args = argc - num_kwargs
+
+        all_values = self.popn(argc)
+        pos_args = all_values[:num_pos_args]
+        kw_values = all_values[num_pos_args:]
+
+        kwargs = dict(zip(kw_names, kw_values))
+
+        maybe_self = self.pop()
+        f = self.pop()
+
+        if maybe_self is not NULL:
+            pos_args.insert(0, maybe_self)
+
+
+        result = f(*pos_args, **kwargs)
+
+        self.push(result)
+
+    def load_fast_and_clear_op(self, instr: dis.Instruction):
+        name = instr.argval
+        if isinstance(name, tuple):
+            name = name[0]
+
+        val = self.locals.get(name, NULL)
+        self.locals[name] = NULL
+        self.push(val)
+
+    def swap_op(self, instr: dis.Instruction):
+        #type: ignore
+        self.data_stack[-instr.arg], self.data_stack[-1] = self.data_stack[-1], self.data_stack[-instr.arg]
+
+    def list_append_op(self, instr: dis.Instruction):
+        item = self.pop()
+        list.append(self.data_stack[-instr.arg], item)
+
+    def store_fast_load_fast_op(self, instr: dis.Instruction):
+        val = self.pop()
+        name = instr.argval
+        if isinstance(name, tuple):
+            name = name[0]
+
+        self.locals[name] = val
+        self.push(val)
+
+    def build_tuple_op(self, instr: dis.Instruction):
+        count = instr.arg
+        if count == 0:
+            val = ()
+        else:
+            #type: ignore
+            val = tuple(self.popn(count))
+        self.push(val)
+
+    def build_map_op(self, instr: dis.Instruction):
+        count = instr.arg
+        if count == 0:
+            dct = {}
+        else:
+            #type: ignore
+            items = self.popn(2 * count)
+            dct = dict(zip(items[::2], items[1::2]))
+        self.push(dct)
+
+    def map_add_op(self, instr: dis.Instruction):
+        val = self.pop()
+        key = self.pop()
+        dict.__setitem__(self.data_stack[-instr.arg], key, val)
+
+    def set_add_op(self, instr: dis.Instruction):
+        item = self.pop()
+        set.add(self.data_stack[-instr.arg], item)
+
+    def copy_op(self, instr: dis.Instruction):
+        i = instr.arg
+        assert i > 0 #type: ignore
+        self.push(self.data_stack[-i])
+
+    def is_op_op(self, instr: dis.Instruction):
+
+        invert = instr.arg
+        rhs = self.pop()
+        lhs = self.pop()
+
+        if invert == 0:
+            self.push(lhs is rhs)
+        elif invert == 1:
+            self.push(lhs is not rhs)
+
+    def unary_negative_op(self, instr: dis.Instruction):
+        self.push(-self.pop())
+
+    def unary_not_op(self, instr:  dis.Instruction):
+        val = self.pop()
+        if not isinstance(val, bool):
+            raise TypeError(f"UNARY_NOT expected bool, got {type(val)}")
+
+        self.push(not val)
+
+    def unary_invert_op(self, instr: dis.Instruction):
+        self.push(~self.pop())
+
+    def store_attr_op(self, instr: dis.Instruction):
+        obj = self.pop()
+        val = self.pop()
+        name = instr.argval
+        setattr(obj, name, val)
+
+    def delete_attr_op(self, instr: dis.Instruction):
+        obj = self.pop()
+        name = instr.argval
+        delattr(obj, name)
+
+    def delete_name_op(self, instr: dis.Instruction):
+        name = instr.argval
+        if name in self.locals:
+            del self.locals[name]
+        elif name in self.globals:
+            del self.globals[name]
+        else:
+            raise NameError(f"name '{name}' is not defined")
+
+    def delete_fast_op(self, instr: dis.Instruction):
+        name = instr.argval
+        if name in self.locals:
+            del self.locals[name]
+        else:
+            raise UnboundLocalError(f"name '{name}' is not defined")
+
+    def load_fast_check_op(self, instr: dis.Instruction):
+        name = instr.argval
+        if name in self.locals:
+            self.push(self.locals[name])
+        else:
+            raise UnboundLocalError(f"name '{name}' is not defined")
+
+    def load_build_class_op(self, instr: dis.Instruction):
+        self.push(self.builtins['__build_class__'])
+
+    def contains_op_op(self, instr: dis.Instruction):
+        invert = instr.arg
+        rhs = self.pop()
+        lhs = self.pop()
+
+        if invert == 0:
+            self.push(lhs in rhs)
+        elif invert == 1:
+            self.push(lhs not in rhs)
+
+    def load_deref_op(self, instr: dis.Instruction):
+
+        name = instr.argval
+        cell = self.cells[name]
+
+        try:
+            val = cell.cell_contents
+            self.push(val)
+        except ValueError:
+            raise NameError(f"free variable '{name}' referenced before assignment in enclosing scope")
+
+    def store_deref_op(self, instr: dis.Instruction):
+        val = self.pop()
+        name = instr.argval
+        cell = self.cells[name]
+        cell.cell_contents = val
+
 class VMGenerator:
     def __init__(self, frame):
         self.frame = frame
@@ -538,7 +790,6 @@ class VMGenerator:
             raise StopIteration
 
         self.frame.push(value)
-
         result = self.frame.run()
 
         if self.frame.yield_occured:
@@ -546,10 +797,11 @@ class VMGenerator:
         else:
             res = self.frame.return_value
             self.frame.return_value = None
+            self.frame.return_occured = False
             raise StopIteration(res)
 
 class UserFunction:
-    def __init__(self, code: types.CodeType, globals_dict: dict, builtins_dict: dict, bind_args_func: tp.Callable):
+    def __init__(self, code, globals_dict, builtins_dict, bind_args_func):
         self.__code__ = code
         self.__globals__ = globals_dict
         self.__builtins__ = builtins_dict
@@ -561,18 +813,30 @@ class UserFunction:
         self.__qualname__ = code.co_qualname
         self.bind_args = bind_args_func
 
-    def __call__(self, *args, **kwargs):
-        parsed_args = self.bind_args(self, *args, **kwargs)
-        frame = Frame(self.__code__, self.__builtins__, self.__globals__, parsed_args)
-        return frame.run()
+    def __get__(self, instance, owner):
+        if instance is None:
+            return self
+        return types.MethodType(self, instance)
 
+    def __call__(self, *args, **kwargs):
+        if len(args) == 1 and isinstance(args[0], dict) and not kwargs:
+            f_locals = args[0]
+        else:
+            f_locals = self.bind_args(self, *args, **kwargs)
+        frame = Frame(self.__code__, self.__builtins__, self.__globals__, f_locals)
+        result = frame.run()
+
+        if result is None and "__module__" in frame.locals:
+            return frame.locals
+
+        return result
 
 class VirtualMachine:
     def run(self, code_obj: types.CodeType) -> tp.Any:
-        globals_context: dict[str, tp.Any] = {}
+        globals_context: dict[str, tp.Any] = {
+            '__name__': '__main__',
+            '__builtins__': builtins.__dict__
+        }
         builtins_dict = builtins.__dict__
-        if '__builtins__' not in globals_context:
-            globals_context['__builtins__'] = builtins_dict
-
         frame = Frame(code_obj, builtins_dict, globals_context, globals_context)
         return frame.run()
