@@ -115,18 +115,55 @@ class Frame:
     def call_op(self, instr: dis.Instruction) -> None:
         arg_count = instr.argval
         arguments = self.popn(arg_count)
-        maybe_self = self.pop()
-        f = self.pop()
+        if len(self.data_stack) >= 2:
+            item_b = self.pop()
+            item_a = self.pop()
+        elif len(self.data_stack) == 1:
+            item_b = self.pop()
+            item_a = None
+        else:
+            item_b = item_a = None
 
-        if maybe_self is not NULL:
+        def is_valid_callable(x):
+            return x is not None and x is not NULL and callable(x)
+
+        if is_valid_callable(item_b) and not is_valid_callable(item_a):
+            f = item_b
+            maybe_self = item_a
+        elif is_valid_callable(item_a) and not is_valid_callable(item_b):
+            f = item_a
+            maybe_self = item_b
+        else:
+            f = item_b
+            maybe_self = item_a
+
+        if maybe_self is not NULL and maybe_self is not None:
             arguments.insert(0, maybe_self)
 
         if getattr(f, "__name__", "") == "__build_class__":
+            if not arguments:
+                raise TypeError("__build_class__ called without body/name")
             orig_body = arguments[0]
-            def class_body_wrapper(*a, **kw):
-                return orig_body(*a, **kw)
-            arguments[0] = class_body_wrapper
+            if len(arguments) < 2:
+                raise TypeError("__build_class__ called without class name")
+            name = arguments[1]
+            bases = tuple(arguments[2:]) if len(arguments) > 2 else ()
 
+            if isinstance(orig_body, UserFunction):
+                namespace = orig_body()
+            else:
+                namespace = orig_body()
+
+            if not isinstance(namespace, dict):
+                raise TypeError("__build_class__ body must return a mapping for class namespace")
+
+            module_name = namespace.get("__module__", self.globals.get("__name__"))
+            namespace.setdefault("__module__", module_name)
+            #type: ignore
+            cls = type(name, bases, namespace)
+            self.push(cls)
+            return
+        #type: ignore
         result = f(*arguments)
         self.push(result)
 
