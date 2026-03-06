@@ -22,12 +22,44 @@ class Frame:
         self.yielded_value = None
         self.return_occured = False
         self.yield_occured = False
+        self.last_exception = None
 
         self.instructions = list(dis.get_instructions(self.code))
         self.offset_to_index = {instr.offset: i for i, instr in enumerate(self.instructions)}
         self.instruction_pointer = 0
         self.cells: dict[str, types.CellType] = {}
         self.closure = closure
+
+        self.exception_handlers = self._parse_exception_table()
+
+    def _parse_exception_table(self):
+        table = self.code.co_exceptiontable
+        handlers = []
+        i = 0
+        while i < len(table):
+            def get_varint():
+                nonlocal i
+                res = 0
+                while True:
+                    b = table[i]
+                    i += 1
+                    res = (res << 7) | (b & 63)
+                    if not (b & 64):
+                        return res
+
+            start = get_varint() * 2
+            length = get_varint() * 2
+            target = get_varint() * 2
+            stack_info = get_varint()
+
+            handlers.append({
+                'start': start,
+                'end': start + length,
+                'target': target,
+                'stack_depth': stack_info >> 1,
+                'lasti': bool(stack_info & 1)
+            })
+        return handlers
 
     def top(self) -> tp.Any:
         return self.data_stack[-1]
@@ -49,21 +81,42 @@ class Frame:
         self.yield_occured = False
         self.return_occured = False
 
-
         while self.instruction_pointer < len(self.instructions):
             instruction = self.instructions[self.instruction_pointer]
+            current_offset = instruction.offset
             self.instruction_pointer += 1
 
-            opname = instruction.opname.lower() + '_op'
-            if hasattr(self, opname):
-                getattr(self, opname)(instruction)
+            try:
+                opname = instruction.opname.lower() + '_op'
+                if hasattr(self, opname):
+                    getattr(self, opname)(instruction)
 
-            if self.yield_occured:
-                return self.yielded_value
+                if self.yield_occured:
+                    return self.yielded_value
+                if self.return_occured:
+                    return self.return_value
 
-            if self.return_occured:
-                return self.return_value
+            except BaseException as e:
+                #type: ignore
+                self.last_exception = e
+                handler = None
+                for h in self.exception_handlers:
+                    if h['start'] <= current_offset < h['end']:
+                        handler = h
+                        break
 
+                if handler:
+                    # КРИТИЧЕСКИ ВАЖНО: Очистка стека до нужной глубины
+                    while len(self.data_stack) > handler['stack_depth']:
+                        self.pop()
+
+                    if handler['lasti']:
+                        self.push(current_offset)
+
+                    self.push(e)
+                    self.instruction_pointer = self.offset_to_index[handler['target']]
+                else:
+                    raise e
         return self.return_value
 
 
@@ -114,56 +167,94 @@ class Frame:
 
     def call_op(self, instr: dis.Instruction) -> None:
         arg_count = instr.argval
+        # сняли аргументы
         arguments = self.popn(arg_count)
-        if len(self.data_stack) >= 2:
-            item_b = self.pop()
-            item_a = self.pop()
-        elif len(self.data_stack) == 1:
-            item_b = self.pop()
-            item_a = None
+
+        if not self.data_stack:
+            raise RuntimeError("CALL: стек пуст — нет функции для вызова")
+
+        def is_callable(x):
+            try:
+                return callable(x)
+            except Exception:
+                return False
+
+        f = None
+        maybe_self = None
+
+        # смотрим вершину стека (без pop)
+        top = self.data_stack[-1]
+
+        # Special-case: два подряд callable (decorator, foo) и arg_count == 0
+        # => нижний callable — фактическая функция (decorator), верхний — аргумент (foo)
+        if is_callable(top) and len(self.data_stack) >= 2 and is_callable(self.data_stack[-2]) and arg_count == 0:
+            maybe_self = self.pop()   # верхний — аргумент
+            f = self.pop()            # нижний — функция
         else:
-            item_b = item_a = None
+            # если сверху NULL (PUSH_NULL) -> функция под ним
+            if top is NULL:
+                self.pop()  # снимаем NULL
+                if not self.data_stack:
+                    raise RuntimeError("CALL: после NULL нет функции на стеке")
+                f = self.pop()
+                maybe_self = NULL
+            else:
+                # если верх — callable -> обычный случай
+                if is_callable(top):
+                    f = self.pop()
+                    maybe_self = None
+                else:
+                    # возможно порядок (maybe_self, func) -> функция ниже верхнего
+                    if len(self.data_stack) >= 2 and is_callable(self.data_stack[-2]):
+                        maybe_self = self.pop()  # снимаем maybe_self
+                        f = self.pop()           # снимаем функцию
+                    else:
+                        stack_snapshot = list(self.data_stack)
+                        raise TypeError(
+                            f"CALL: не удалось найти callable на стеке. "
+                            f"arg_count={arg_count}, top={repr(top)}, stack={stack_snapshot}"
+                        )
 
-        def is_valid_callable(x):
-            return x is not None and x is not NULL and callable(x)
-
-        if is_valid_callable(item_b) and not is_valid_callable(item_a):
-            f = item_b
-            maybe_self = item_a
-        elif is_valid_callable(item_a) and not is_valid_callable(item_b):
-            f = item_a
-            maybe_self = item_b
-        else:
-            f = item_b
-            maybe_self = item_a
-
-        if maybe_self is not NULL and maybe_self is not None:
+        # если maybe_self реальный объект (не NULL и не None) — вставляем его первым аргументом
+        if maybe_self is not None and maybe_self is not NULL:
             arguments.insert(0, maybe_self)
 
+        # --- Спецобработка __build_class__ ---
         if getattr(f, "__name__", "") == "__build_class__":
+            # expected args: (body_callable, name, *bases)
             if not arguments:
                 raise TypeError("__build_class__ called without body/name")
-            orig_body = arguments[0]
+            body = arguments[0]
             if len(arguments) < 2:
                 raise TypeError("__build_class__ called without class name")
             name = arguments[1]
             bases = tuple(arguments[2:]) if len(arguments) > 2 else ()
 
-            if isinstance(orig_body, UserFunction):
-                namespace = orig_body()
+            # Если body — наш UserFunction, выполним его (получим namespace)
+            if isinstance(body, UserFunction):
+                namespace = body()
             else:
-                namespace = orig_body()
+                # если это обычный callable — просто вызов
+                namespace = body()
 
             if not isinstance(namespace, dict):
                 raise TypeError("__build_class__ body must return a mapping for class namespace")
 
+            # Установим __module__ если нужно
             module_name = namespace.get("__module__", self.globals.get("__name__"))
             namespace.setdefault("__module__", module_name)
             #type: ignore
             cls = type(name, bases, namespace)
             self.push(cls)
             return
-        #type: ignore
+
+        if not is_callable(f):
+            stack_snapshot = list(self.data_stack)
+            raise TypeError(
+                f"CALL: попытка вызова не-callable объекта {repr(f)}. "
+                f"args={arguments}, remaining_stack={stack_snapshot}"
+            )
+
         result = f(*arguments)
         self.push(result)
 
@@ -540,7 +631,10 @@ class Frame:
     def raise_varargs_op(self, instr: dis.Instruction):
         argc = instr.arg
         if argc == 0:
-            raise
+            if self.last_exception is not None:
+                raise self.last_exception
+            else:
+                raise RuntimeError("No active exception to reraise")
         elif argc == 1:
             raise self.pop()
         elif argc == 2:
@@ -668,7 +762,7 @@ class Frame:
         maybe_self = self.pop()
         f = self.pop()
 
-        if maybe_self is not NULL:
+        if maybe_self is not NULL and maybe_self is not None:
             pos_args.insert(0, maybe_self)
 
 
@@ -838,6 +932,231 @@ class Frame:
         cell = self.locals[name]
         cell.cell_contents = val
 
+    def get_yield_from_iter_op(self, instr: dis.Instruction):
+        val = self.top()
+        if isinstance(val, types.GeneratorType) or isinstance(val, types.CoroutineType):
+            pass
+        else:
+            self.push(iter(self.pop()))
+
+    def jump_backward_no_interrupt_op(self, instr: dis.Instruction):
+        self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def call_function_ex_op(self, instr: dis.Instruction):
+        flags = instr.arg
+        #type: ignore
+        if flags & 0x01:
+            kwargs = self.pop()
+            if not isinstance(kwargs, dict):
+                kwargs = dict(kwargs)
+        else:
+            kwargs = {}
+
+        args_iterable = self.pop()
+        pos_args = list(args_iterable)
+
+        maybe_self = self.pop()
+
+        if maybe_self is NULL:
+            f = self.pop()
+        elif maybe_self is not None:
+            f = self.pop()
+            pos_args.insert(0, maybe_self)
+        else:
+            f = maybe_self
+
+        if not callable(f):
+            raise TypeError(f"'{type(f).__name__}' object is not callable")
+
+        result = f(*pos_args, **kwargs)
+        self.push(result)
+
+    def dict_merge_op(self, instr: dis.Instruction):
+        mapping = self.pop()
+        target_dict = self.data_stack[-instr.arg]
+        if not isinstance(target_dict, dict):
+            raise TypeError("DICT_MERGE: target must be a dict")
+        target_dict.update(mapping)
+
+    def store_fast_store_fast_op(self, instr: dis.Instruction):
+        names = instr.argval
+        if isinstance(names, str):
+            names = [n.strip() for n in names.split(",")]
+
+        val1 = self.pop()
+        val2 = self.pop()
+
+        self.locals[names[0]] = val1
+        self.locals[names[1]] = val2
+
+    def send_op(self, instr: dis.Instruction):
+        val = self.pop()
+        subgen = self.top()
+
+        try:
+            is_gen = isinstance(subgen, (types.GeneratorType, VMGenerator))
+
+            if is_gen:
+                res = subgen.send(val)
+            else:
+                if val is None:
+                    res = next(subgen)
+                elif hasattr(subgen, 'send'):
+                    res = subgen.send(val)
+                else:
+                    raise TypeError("can't send non-None value to a just-started generator")
+
+            self.push(res)
+
+        except StopIteration as e:
+            self.push(getattr(e, 'value', None))
+            if instr.jump_target is not None:
+                self.instruction_pointer = self.offset_to_index[instr.jump_target]
+
+    def end_send_op(self, instr: dis.Instruction):
+        val = self.pop()
+        self.pop()
+        self.push(val)
+
+    def cleanup_throw_op(self, instr: dis.Instruction):
+        val = self.top()
+        if isinstance(val, StopIteration):
+            self.pop()
+            self.pop()
+            self.pop()
+            self.push(val.value)
+        else:
+            raise val
+
+    def pop_except_op(self, instr: dis.Instruction):
+        self.pop()
+        self.last_exception = None
+
+    def check_exc_match_op(self, instr: dis.Instruction):
+        match_type = self.pop()
+        exc = self.top()
+
+        if isinstance(exc, type):
+            result = issubclass(exc, match_type)
+        else:
+            result = isinstance(exc, match_type)
+
+        self.push(result)
+
+    def push_exc_info_op(self, instr: dis.Instruction):
+        val = self.pop()
+        self.push(self.last_exception)
+        self.push(val)
+
+    def nop_op(self, instr: dis.Instruction):
+        pass
+
+    def extended_arg_op(self, instr: dis.Instruction):
+        pass
+
+    def unpack_ex_op(self, instr: dis.Instruction):
+        seq = self.pop()
+        items = list(seq)
+        #type: ignore
+        before = instr.arg & 0xFF
+        #type: ignore
+        after = instr.arg >> 8
+
+        if len(items) < before + after:
+            raise ValueError(f"not enough values to unpack (expected at least {before + after}, got {len(items)})")
+
+        suffix = items[len(items) - after:] if after > 0 else []
+        prefix = items[:before]
+        if after > 0:
+            starred = items[before : len(items) - after]
+        else:
+            starred = items[before:]
+
+        for i in range(len(suffix) - 1, -1, -1):
+            self.push(suffix[i])
+
+        self.push(list(starred))
+
+        for i in range(len(prefix) - 1, -1, -1):
+            self.push(prefix[i])
+
+    def call_intrinsic_2_op(self, instr: dis.Instruction) -> None:
+        arg2 = self.pop()
+        arg1 = self.pop()
+        intrinsic_idx = instr.arg
+        result = None
+
+        if intrinsic_idx == 1:
+            orig_eg = arg1
+            exits = arg2
+
+            if not exits and orig_eg is None:
+                result = None
+            elif not exits:
+                result = orig_eg
+            else:
+                effective_exits = [e for e in exits if e is not None]
+                if orig_eg is not None:
+                    effective_exits.append(orig_eg)
+
+                if len(effective_exits) == 0:
+                    result = None
+                elif len(effective_exits) == 1:
+                    result = effective_exits[0]
+                else:
+                    result = BaseExceptionGroup("", effective_exits)
+
+        elif intrinsic_idx == 2:
+            #type: ignore
+            result = tp.TypeVar(arg1, bound=arg2)
+
+        elif intrinsic_idx == 3:
+            #type: ignore
+            result = tp.TypeVar(arg1, *arg2)
+
+        elif intrinsic_idx == 4:
+            arg1.__type_params__ = arg2
+            result = arg1
+
+        elif intrinsic_idx == 5:
+            arg1.__type_params__ = arg2
+            result = arg1
+
+        else:
+            raise NotImplementedError(f"Intrinsic function 2 with index {intrinsic_idx} is not implemented")
+
+        self.push(result)
+
+def check_eg_match_op(self, instr: dis.Instruction):
+        match_type = self.pop()
+        value = self.top() # Peek
+
+        if not isinstance(value, BaseException):
+            self.push(None)
+            return
+
+        match = None
+        rest = None
+
+        if isinstance(value, BaseExceptionGroup):
+            match, rest = value.split(match_type)
+        elif isinstance(value, match_type):
+            match = value
+            rest = None
+        else:
+            match = None
+
+        if match is not None:
+            # ВАЖНО: Синтаксис except* всегда оборачивает результат в группу
+            if not isinstance(match, BaseExceptionGroup):
+                match = BaseExceptionGroup("", [match])
+
+            self.pop() # Снимаем оригинал
+            self.push(rest)
+            self.push(match)
+        else:
+            # Не совпало: оригинал остается на STACK[-2], сверху None
+            self.push(None)
 class VMGenerator:
     def __init__(self, frame):
         self.frame = frame
@@ -882,10 +1201,7 @@ class UserFunction:
         return types.MethodType(self, instance)
 
     def __call__(self, *args, **kwargs):
-        if len(args) == 1 and self.__code__.co_argcount == 0 and not kwargs:
-            f_locals = args[0]
-        else:
-            f_locals = self.bind_args(self, *args, **kwargs)
+        f_locals = self.bind_args(self, *args, **kwargs)
 
         frame = Frame(self.__code__, self.__builtins__, self.__globals__, f_locals)
         if self.__closure__:
@@ -893,7 +1209,8 @@ class UserFunction:
 
         result = frame.run()
 
-        if result is None and "__module__" in frame.locals:
+        # Эта часть остается для корректного возврата пространства имен класса
+        if result is None and isinstance(frame.locals, dict) and "__module__" in frame.locals:
             return frame.locals
 
         return result
