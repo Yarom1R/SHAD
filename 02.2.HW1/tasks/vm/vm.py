@@ -106,7 +106,6 @@ class Frame:
                         break
 
                 if handler:
-                    # КРИТИЧЕСКИ ВАЖНО: Очистка стека до нужной глубины
                     while len(self.data_stack) > handler['stack_depth']:
                         self.pop()
 
@@ -167,7 +166,6 @@ class Frame:
 
     def call_op(self, instr: dis.Instruction) -> None:
         arg_count = instr.argval
-        # сняли аргументы
         arguments = self.popn(arg_count)
 
         if not self.data_stack:
@@ -182,32 +180,26 @@ class Frame:
         f = None
         maybe_self = None
 
-        # смотрим вершину стека (без pop)
         top = self.data_stack[-1]
 
-        # Special-case: два подряд callable (decorator, foo) и arg_count == 0
-        # => нижний callable — фактическая функция (decorator), верхний — аргумент (foo)
         if is_callable(top) and len(self.data_stack) >= 2 and is_callable(self.data_stack[-2]) and arg_count == 0:
-            maybe_self = self.pop()   # верхний — аргумент
-            f = self.pop()            # нижний — функция
+            maybe_self = self.pop()
+            f = self.pop()
         else:
-            # если сверху NULL (PUSH_NULL) -> функция под ним
             if top is NULL:
-                self.pop()  # снимаем NULL
+                self.pop()
                 if not self.data_stack:
                     raise RuntimeError("CALL: после NULL нет функции на стеке")
                 f = self.pop()
                 maybe_self = NULL
             else:
-                # если верх — callable -> обычный случай
                 if is_callable(top):
                     f = self.pop()
                     maybe_self = None
                 else:
-                    # возможно порядок (maybe_self, func) -> функция ниже верхнего
                     if len(self.data_stack) >= 2 and is_callable(self.data_stack[-2]):
-                        maybe_self = self.pop()  # снимаем maybe_self
-                        f = self.pop()           # снимаем функцию
+                        maybe_self = self.pop()
+                        f = self.pop()
                     else:
                         stack_snapshot = list(self.data_stack)
                         raise TypeError(
@@ -215,13 +207,10 @@ class Frame:
                             f"arg_count={arg_count}, top={repr(top)}, stack={stack_snapshot}"
                         )
 
-        # если maybe_self реальный объект (не NULL и не None) — вставляем его первым аргументом
         if maybe_self is not None and maybe_self is not NULL:
             arguments.insert(0, maybe_self)
 
-        # --- Спецобработка __build_class__ ---
         if getattr(f, "__name__", "") == "__build_class__":
-            # expected args: (body_callable, name, *bases)
             if not arguments:
                 raise TypeError("__build_class__ called without body/name")
             body = arguments[0]
@@ -230,17 +219,14 @@ class Frame:
             name = arguments[1]
             bases = tuple(arguments[2:]) if len(arguments) > 2 else ()
 
-            # Если body — наш UserFunction, выполним его (получим namespace)
             if isinstance(body, UserFunction):
                 namespace = body()
             else:
-                # если это обычный callable — просто вызов
                 namespace = body()
 
             if not isinstance(namespace, dict):
                 raise TypeError("__build_class__ body must return a mapping for class namespace")
 
-            # Установим __module__ если нужно
             module_name = namespace.get("__module__", self.globals.get("__name__"))
             namespace.setdefault("__module__", module_name)
             #type: ignore
@@ -1147,15 +1133,13 @@ def check_eg_match_op(self, instr: dis.Instruction):
             match = None
 
         if match is not None:
-            # ВАЖНО: Синтаксис except* всегда оборачивает результат в группу
             if not isinstance(match, BaseExceptionGroup):
                 match = BaseExceptionGroup("", [match])
 
-            self.pop() # Снимаем оригинал
+            self.pop()
             self.push(rest)
             self.push(match)
         else:
-            # Не совпало: оригинал остается на STACK[-2], сверху None
             self.push(None)
 class VMGenerator:
     def __init__(self, frame):
@@ -1209,7 +1193,6 @@ class UserFunction:
 
         result = frame.run()
 
-        # Эта часть остается для корректного возврата пространства имен класса
         if result is None and isinstance(frame.locals, dict) and "__module__" in frame.locals:
             return frame.locals
 
