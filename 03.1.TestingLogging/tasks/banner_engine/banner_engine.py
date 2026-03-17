@@ -128,7 +128,7 @@ class EpsilonGreedyBannerEngine:
         """
         if banner_storage.is_empty():
             raise EmptyBannerStorageError("Storage is empty")
-            
+
         self._epsilon = random_banner_probability
         self._storage = banner_storage
 
