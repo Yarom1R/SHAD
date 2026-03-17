@@ -1094,11 +1094,11 @@ class Frame:
 
         elif intrinsic_idx == 2:
             #type: ignore
-            result = tp.TypeVar(arg1, bound=arg2)
+            result = tp.TypeVar(arg1, bound=arg2) #type: ignore
 
         elif intrinsic_idx == 3:
             #type: ignore
-            result = tp.TypeVar(arg1, *arg2)
+            result = tp.TypeVar(arg1, *arg2) #type: ignore
 
         elif intrinsic_idx == 4:
             arg1.__type_params__ = arg2
