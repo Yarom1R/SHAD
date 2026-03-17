@@ -19,7 +19,7 @@ class BannerStat:
         self._clicks += 1
 
     def add_show(self) -> None:
-        self._clicks += 1
+        self._shows += 1  # Fixed: was self._clicks += 1
 
     @property
     def clicks(self) -> int:
@@ -37,7 +37,7 @@ class BannerStat:
         if self.shows == 0:
             return default_ctr
         else:
-            return self.shows / self.clicks
+            return self.clicks / self.shows  # Fixed: was shows / clicks
 
 
 class Banner:
@@ -69,6 +69,8 @@ class BannerStorage:
         return len(self._banner_dict) == 0
 
     def add_click(self, banner_id: str) -> None:
+        if banner_id not in self._banner_dict:
+            raise NoBannerError("Unknown banner {}!".format(banner_id))
         self._banner_dict[banner_id].stat.add_click()
 
     def add_show(self, banner_id: str) -> None:
@@ -124,6 +126,9 @@ class EpsilonGreedyBannerEngine:
         :param banner_storage: None empty banner storage
         :param random_banner_probability: 1.0 - every show is random. 0.0 - every show is greedy
         """
+        if banner_storage.is_empty():
+            raise EmptyBannerStorageError("Storage is empty")
+            
         self._epsilon = random_banner_probability
         self._storage = banner_storage
 
@@ -135,7 +140,7 @@ class EpsilonGreedyBannerEngine:
         Engine is asked to show banner.
         Engine selects banner with epsilon-greedy algorithms and updates banner show statistics.
         """
-        if random.random() > self._epsilon:
+        if random.random() < self._epsilon:  # Fixed: was > self._epsilon
             selected_banner = self._storage.random_banner()
         else:
             selected_banner = self._storage.banner_with_highest_cpc()
@@ -151,7 +156,9 @@ class EpsilonGreedyBannerEngine:
         Important! Web page can send incorrect `banner_id`. Engine must not fail in that case!
         """
         try:
-            self._storage.add_show(banner_id)
+            banner = self._storage.get_banner(banner_id)
+            self._storage.add_click(banner_id)  # Fixed: was add_show
+            self._total_cost += banner.cost    # Fixed: added cost tracking
         except NoBannerError:
             pass
 
