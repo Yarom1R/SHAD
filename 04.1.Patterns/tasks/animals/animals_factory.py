@@ -29,7 +29,6 @@ class CowAdapter(Animal):
     def say(self) -> str:
         return self._cow.talk()
 
-
 def animals_factory(animal: tp.Any) -> Animal:
     if isinstance(animal, Cat):
         return CatAdapter(animal)
