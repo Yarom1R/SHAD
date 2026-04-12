@@ -8,7 +8,6 @@ from .exceptions import SplitViseException
 MoneyType = Decimal
 
 def create_user(username: str, *, session: Session) -> User:
-
     existing = session.execute(select(User).where(User.username == username)).scalar()
     if existing:
         raise SplitViseException("username already taken")
@@ -61,10 +60,8 @@ def create_event(trip_id: int, people_debt: tp.Mapping[int, MoneyType],
 
     trip_user_ids = {u.user_id for u in trip.users}
 
-
     if sum(people_debt.values()) != sum(people_payment.values()):
         raise SplitViseException("Sum of debts and sum of payments are not equal")
-
 
     for uid in people_debt:
         if uid not in trip_user_ids:
@@ -75,7 +72,7 @@ def create_event(trip_id: int, people_debt: tp.Mapping[int, MoneyType],
 
     event = Event(trip_id=trip_id, title=title)
     session.add(event)
-    session.flush()
+    session.flush() # Получаем event_id
 
     for uid, val in people_debt.items():
         session.add(Debt(event_id=event.event_id, debtor_id=uid, value=val))
@@ -95,12 +92,11 @@ def make_summary(
     if not trip:
         raise SplitViseException("Trip not found by id")
 
-
     balances: tp.Dict[int, Decimal] = {u.user_id: Decimal(0) for u in trip.users}
 
-
     unsettled_events = session.execute(
-        select(Event).where(Event.trip_id == trip_id, Event.settled_up is False)
+
+        select(Event).where(Event.trip_id == trip_id, Event.settled_up == False) # noqa
     ).scalars().all()
 
     if not unsettled_events:
@@ -112,8 +108,6 @@ def make_summary(
         for dbt in event.debts:
             balances[dbt.debtor_id] -= Decimal(str(dbt.value))
         event.settled_up = True
-
-
 
     debtors = [[u_id, bal] for u_id, bal in balances.items() if bal < 0]
     creditors = [[u_id, bal] for u_id, bal in balances.items() if bal > 0]
@@ -128,9 +122,6 @@ def make_summary(
         amount = min(-d_bal, c_bal)
 
         if amount > 0:
-
-
-
             summary = Summary(
                 trip_id=trip_id,
                 user_from_id=c_id,
@@ -146,7 +137,5 @@ def make_summary(
             d_ptr += 1
         if creditors[c_ptr][1] == 0:
             c_ptr += 1
-
-    session.commit()
 
     session.commit()
