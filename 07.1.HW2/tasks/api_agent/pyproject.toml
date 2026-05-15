@@ -8,6 +8,10 @@ version = "0.0.0"
 description = "Persistent HTTP API agent with configurable LLM and MCP integrations"
 dependencies = [
     "fastapi>=0.115.12",
+    "sqlalchemy>=2.0.0",
+    "greenlet",
+    "httpx",
+    "fastapi>=0.115.12",
     "fastmcp>=3.2.3",
     "mcp>=1.27.0",
     "python-dotenv>=1.2.1",
